@@ -228,7 +228,9 @@ public class Constants {
             f2[3]=4800;
         }
         // Kass's Samsung Galaxy S9 - separate volume calibration due to probe unit variation
-        else if (android_id.equals("cb567d675f7452b0")) {
+        // ANDROID_ID is per signing key on Android 8+, so the same phone has a
+        // second ID for builds signed with another machine's debug key.
+        else if (android_id.equals("cb567d675f7452b0") || android_id.equals("4501c971ed74639d")) {
             phone="kassPhone";
             f2[0]=1900;
             f2[1]=2900;

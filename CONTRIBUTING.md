@@ -32,6 +32,16 @@ Inside the container:
 
 The APK will be at `app/build/outputs/apk/debug/app-debug.apk`.
 
+Debug builds are signed with each machine's own debug key, so a build from
+your machine can't update an app installed from someone else's (Android
+requires uninstalling first, which deletes the app's recordings). To install
+next to an existing app instead, build with `./gradlew assembleDebug -Pdev`:
+it installs as `com.example.dpoae.dev`, labelled "DPOAE dev".
+
+`ANDROID_ID` also depends on the signing key, so a phone gets a new ID
+for your builds and falls back to `unknownPhone`. Read the new ID from logcat
+(tag `androidid`) and add it to that phone's profile in `Constants.java`.
+
 ## Daily Workflow
 
 ```

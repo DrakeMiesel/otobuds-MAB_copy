@@ -30,6 +30,12 @@ def buildLabel = {
 }()
 def buildTime = new Date().format("yyyy-MM-dd HH:mm 'UTC'", TimeZone.getTimeZone('UTC'))
 
+// Opt-in side-by-side install: `./gradlew assembleDebug -Pdev` builds
+// com.example.dpoae.dev, labelled "DPOAE dev", which installs next to an
+// existing DPOAE app (e.g. one signed on another machine) instead of
+// replacing it. Without -Pdev the build is unchanged.
+def sideBySide = project.hasProperty('dev')
+
 android {
     compileSdkVersion 34
 
@@ -46,6 +52,7 @@ android {
         buildConfigField "String", "BUILD_TIME", "\"${buildTime}\""
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders = [appLabel: "DPOAE"]
     }
 
     buildFeatures {
@@ -60,6 +67,11 @@ android {
         debug {
             debuggable true
             initWith debug
+            if (sideBySide) {
+                applicationIdSuffix ".dev"
+                versionNameSuffix " dev"
+                manifestPlaceholders = [appLabel: "DPOAE dev"]
+            }
             jniDebuggable true
             externalNativeBuild {
                 ndkBuild {
