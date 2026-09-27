@@ -279,9 +279,6 @@ public class CheckProbeFragment extends Fragment {
         ((RadioButton)view.findViewById(R.id.khz3)).setChecked(true);
 
         view.setVisibility(View.VISIBLE);
-        int w = view.getWidth();
-        int h = view.getHeight();
-        surfaceView.getHolder().setFixedSize(w - 100, h - 100);
 
         surfaceView.setVisibility(View.VISIBLE);
         surfaceView.bringToFront();
@@ -412,9 +409,11 @@ public class CheckProbeFragment extends Fragment {
         text.setTextSize(60);
         paint.setColor(Color.GREEN);
         paint.setStrokeWidth(5);
-        int ww = view.getWidth();
-        int hh = view.getHeight();
-        surfaceView.getHolder().setFixedSize(ww - 200, hh - 200);
+        // Draw at the graph's own size (it sits below the controls), rather
+        // than a whole-screen buffer that gets squashed into it.
+        if (surfaceView.getWidth() > 0 && surfaceView.getHeight() > 0) {
+            surfaceView.getHolder().setFixedSize(surfaceView.getWidth(), surfaceView.getHeight());
+        }
 
         canvas = surfaceView.getHolder().lockCanvas();
         if (canvas == null) {
