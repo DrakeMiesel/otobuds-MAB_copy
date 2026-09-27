@@ -133,6 +133,90 @@
             android:hint="0–1" />
     </LinearLayout>
 
+    <!-- Tone check: play one tone at a time for sound level meter
+         calibration; the dB buttons adjust that tone's vol live. -->
+    <RadioGroup
+        android:id="@+id/toneModeGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal">
+
+        <RadioButton
+            android:id="@+id/toneBoth"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:checked="true"
+            android:text="F1 + F2" />
+
+        <RadioButton
+            android:id="@+id/toneF1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="F1 only" />
+
+        <RadioButton
+            android:id="@+id/toneF2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="F2 only" />
+    </RadioGroup>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/stepDown1"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:textAllCaps="false"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:text="−1 dB" />
+
+        <Button
+            android:id="@+id/stepDown02"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:textAllCaps="false"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:text="−0.2" />
+
+        <Button
+            android:id="@+id/stepUp02"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:textAllCaps="false"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:text="+0.2" />
+
+        <Button
+            android:id="@+id/stepUp1"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:textAllCaps="false"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="+1 dB" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Targets: F1 65, F2 55 dB SPL (dBA meter reads ~1 dB higher). Overall vol moves in coarse steps; fine-tune with F1/F2 vol."
+        android:textColor="#777777"
+        android:textSize="12sp" />
+
     <Button
         android:id="@+id/buttonDraw"
         android:layout_width="match_parent"

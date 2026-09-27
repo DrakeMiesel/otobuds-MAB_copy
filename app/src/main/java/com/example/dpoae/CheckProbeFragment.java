@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.media.AudioFormat;
 import android.media.AudioManager;
@@ -27,6 +28,7 @@ import android.widget.Button;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -57,6 +59,10 @@ public class CheckProbeFragment extends Fragment {
         new short[Constants.samplingRate * Constants.CONSTANT_TONE_LENGTH_IN_SECONDS];
 
     private float vol3a,vol3b,vol1;
+
+    // Tone check: which tones play (for sound level meter calibration).
+    private static final int TONE_BOTH = 0, TONE_F1 = 1, TONE_F2 = 2;
+    private int toneMode = TONE_BOTH;
 
     @Override
     public void onStop() {
@@ -216,15 +222,7 @@ public class CheckProbeFragment extends Fragment {
                 }
                 else
                 {
-                    // Save the new value in preferences
-                    SharedPreferences.Editor editor = PreferenceManager.getDefaultSharedPreferences(getActivity()).edit();
-                    editor.putFloat("volumeF2te_" + freqIndex, volumeValue);
-                    editor.commit();
-
-                    Constants.vol3Lookup.put(f2, volumeValue);
-
-                    // Refresh the running params
-                    if (isDrawing) RunNow();
+                    setToneVolume(false, volumeValue);
                 }
 
                 return true;
@@ -244,16 +242,7 @@ public class CheckProbeFragment extends Fragment {
                 if (volumeValue == null) {
                     v.setText(Constants.vol3Lookup.get(f1) + "");
                 } else {
-                    // Save the new value in preferences
-                    SharedPreferences.Editor editor = PreferenceManager.getDefaultSharedPreferences(getActivity()).edit();
-                    editor.putFloat("volumeF1te_" + freqIndex, volumeValue);
-                    editor.commit();
-
-                    // Update the in memory volume that is shared.
-                    Constants.vol3Lookup.put(f1, volumeValue);
-
-                    // Refresh the running params
-                    if (isDrawing) RunNow();
+                    setToneVolume(true, volumeValue);
                 }
 
                 return true;
@@ -274,6 +263,26 @@ public class CheckProbeFragment extends Fragment {
                 }
             }
         });
+
+        RadioGroup toneModeGroup = view.findViewById(R.id.toneModeGroup);
+        toneModeGroup.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                toneMode = checkedId == R.id.toneF1 ? TONE_F1
+                        : checkedId == R.id.toneF2 ? TONE_F2 : TONE_BOTH;
+                if (isDrawing) RunNow();
+            }
+        });
+        int[] stepIds = {R.id.stepDown1, R.id.stepDown02, R.id.stepUp02, R.id.stepUp1};
+        final double[] stepDb = {-1, -0.2, 0.2, 1};
+        for (int k = 0; k < stepIds.length; k++) {
+            final double db = stepDb[k];
+            view.findViewById(stepIds[k]).setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    stepToneVolume(db);
+                }
+            });
+        }
 
         freqIndex=-1;
         ((RadioButton)view.findViewById(R.id.khz3)).setChecked(true);
@@ -355,8 +364,8 @@ public class CheckProbeFragment extends Fragment {
         int f2 = freq;
 
         this.StopSpeakersAndMic();
-        vol3a = Constants.vol3Lookup.get(f1);
-        vol3b = Constants.vol3Lookup.get(f2);
+        vol3a = toneMode == TONE_F2 ? 0f : Constants.vol3Lookup.get(f1);
+        vol3b = toneMode == TONE_F1 ? 0f : Constants.vol3Lookup.get(f2);
 
         short[] pulse = SignalGenerator.sine2speaker(
                 f1,
@@ -384,6 +393,45 @@ public class CheckProbeFragment extends Fragment {
         listener.start();
     }
 
+    /**
+     * Set the F1 or F2 tone volume for the selected frequency: clamp to 0..1
+     * (larger values overflow the 16-bit tone samples), save it with the same
+     * key Constants.populateVolume() reads, and apply it to playing tones.
+     */
+    private void setToneVolume(boolean isF1, float value) {
+        value = Math.max(0f, Math.min(1f, value));
+        int f2 = Constants.octaves.get(freqIndex);
+        int freq = isF1 ? Constants.freqLookup.get(f2) : f2;
+
+        SharedPreferences.Editor editor = PreferenceManager.getDefaultSharedPreferences(getActivity()).edit();
+        editor.putFloat((isF1 ? "volumeF1te_" : "volumeF2te_") + freqIndex, value);
+        editor.commit();
+        Constants.vol3Lookup.put(freq, value);
+
+        EditText field = view.findViewById(isF1 ? R.id.volumeF1v : R.id.volumeF2v);
+        field.setText(String.format(java.util.Locale.US, "%.4f", value));
+
+        if (isDrawing) RunNow();
+    }
+
+    /** Scale the tone being checked (F1 only / F2 only) by db decibels. */
+    private void stepToneVolume(double db) {
+        if (toneMode == TONE_BOTH) {
+            Toast.makeText(getActivity(), "Choose F1 only or F2 only to adjust one tone",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        boolean isF1 = toneMode == TONE_F1;
+        int f2 = Constants.octaves.get(freqIndex);
+        int freq = isF1 ? Constants.freqLookup.get(f2) : f2;
+        float value = (float) (Constants.vol3Lookup.get(freq) * Math.pow(10, db / 20));
+        if (value > 1f) {
+            Toast.makeText(getActivity(), "Tone vol is at 1.0 (maximum); raise Overall vol",
+                    Toast.LENGTH_SHORT).show();
+        }
+        setToneVolume(isF1, value);
+    }
+
     private void StopSpeakersAndMic()
     {
         if (listener != null) {
@@ -403,12 +451,6 @@ public class CheckProbeFragment extends Fragment {
         // Read the data
         short[] b = listener.getAudio();
 
-        // Draw it.
-        Paint text = new Paint();
-        text.setColor(Color.BLACK);
-        text.setTextSize(60);
-        paint.setColor(Color.GREEN);
-        paint.setStrokeWidth(5);
         // Draw at the graph's own size (it sits below the controls), rather
         // than a whole-screen buffer that gets squashed into it.
         if (surfaceView.getWidth() > 0 && surfaceView.getHeight() > 0) {
@@ -420,36 +462,23 @@ public class CheckProbeFragment extends Fragment {
             return;
         }
 
-        float a, w, h, phase;
-        w = canvas.getWidth();
-        h = canvas.getHeight();
-        canvas.drawRGB(32, 32, 255);    //Clear the canvas to light blue
-        Paint axis = new Paint();
-        axis.setColor(Color.WHITE);
-        axis.setStrokeWidth(5);
-        canvas.drawLine(0, h / 1.1f, (int) w, h / 1.1f, axis);//Draw a line from left to right as the y=0 line.
-
-        double[] avbuffer = new double[b.length];
-        for (int i = 0; i < b.length; i++) avbuffer[i] = b[i];
+        float w = canvas.getWidth();
+        float h = canvas.getHeight();
+        float sp = getResources().getDisplayMetrics().scaledDensity;
+        canvas.drawRGB(20, 24, 60);
 
         UpdateFreqIndex();
-        int f1 = Constants.octaves.get(freqIndex);
-        int f2 = Constants.freqLookup.get(f1);
-        int fOae = Constants.oaeLookup.get(f1);
+        int f2 = Constants.octaves.get(freqIndex);
+        int f1 = Constants.freqLookup.get(f2);
+        int fOae = Constants.oaeLookup.get(f2);
 
-        // get the SNR.
-        // TODO: To mimic real measurement, create short[288K] and add the current samples to the end of this array.
-        // copy the last part to the beginning.
-        // or example, when AccSamp.Len is 288K, and b.Len is 16K
-        //   copy from 16K to end to index 0
+        // SNRs over the last CONSTANT_TONE_LENGTH seconds, as in a measurement.
         System.arraycopy(
                 this.accumulatedSamples,
                 b.length,
                 this.accumulatedSamples,
                 0,
                 this.accumulatedSamples.length-b.length);
-
-        // Append the last read buffer to AccSamples
         System.arraycopy(
                 b,
                 0,
@@ -457,76 +486,149 @@ public class CheckProbeFragment extends Fragment {
                 this.accumulatedSamples.length-b.length,
                 b.length);
         Constants.done=new boolean[4];
-        Signal.work(null, this.accumulatedSamples,f2,f1, freqIndex);
-        double snr = Constants.snrs[freqIndex]; //Constants.graphData.get(freqIndex).getY();
-        double snr_f1 = Constants.snrs_f1[freqIndex];
-        double snr_f2 = Constants.snrs_f2[freqIndex];
+        Signal.work(null, this.accumulatedSamples, f1, f2, freqIndex);
+        double snr = Constants.snrs[freqIndex];
+        double snrF1 = Constants.snrs_f1[freqIndex];
+        double snrF2 = Constants.snrs_f2[freqIndex];
 
-        double[] spec =
-                this.useCustomFFT ?
-                        new FFT().Fft(avbuffer) :
-                        MeasureFragment.fftnative(avbuffer, avbuffer.length);
-
-        // Display log scale
-        for (int i = 0; i < spec.length; i++)
-            spec[i]=Math.log10(spec[i]);
-
-        // freq = i * Constants.samplingRate / b.length
-        // draw from 0Hz to 6KHz
-        int i6khz=(int)(6000.0/Constants.samplingRate * b.length);
-        int xStart=0;
-        int xEnd=i6khz;
-        int[] freqMarkers=new int[]{f1,f2,fOae};
-        paint.setStrokeWidth(5);
-        int xLength=xEnd-xStart;
-
-        // draw lines at f1, f2 and oae frequencies:
-        axis.setColor(Color.RED);
-        axis.setStrokeWidth(2);
-        for(int ff : freqMarkers) {
-            int x0 = (int) ((float) (ff) / xLength * w);
-            int i0=(int)((float)(x0)/Constants.samplingRate * b.length);
-            canvas.drawLine(i0, 0, i0, h, axis);
-        }
-
-        // compute max magnitude
-        double max = 0;
-        for (int xx = xStart; xx < xEnd; xx++)
-            if (spec[xx] > max) max = spec[xx];
-
-        for (int xx = xStart; xx < xEnd; xx++) {
-            int y = (int) ((h / 1.1f) -  h / 1.1f * spec[xx] / max);
-
-            int x = (int) (((float)xx-xStart) / xLength * w);
-
-            canvas.drawPoint(x, y, paint);
-        }
-
+        // Header: one line per tone, colour-matched to its marker line.
+        int red = Color.rgb(255, 90, 90), green = Color.rgb(90, 230, 120);
+        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        text.setTextSize(14 * sp);
+        float line = 18 * sp, y0 = 16 * sp;
+        String mode = toneMode == TONE_F1 ? "F1 only" : toneMode == TONE_F2 ? "F2 only" : "F1 + F2";
         text.setColor(Color.WHITE);
-        text.setTextSize(80);
-        canvas.drawText(
-                String.format("%.2f", max),
-                10,
-                100,
-                text);
+        canvas.drawText("Playing: " + mode, 12, y0, text);
+        text.setColor(green);
+        canvas.drawText(String.format("2f1-f2  %d Hz   SNR %.1f dB", fOae, snr), 12, y0 + line, text);
+        text.setColor(red);
+        canvas.drawText(String.format("f1  %d Hz   SNR %.1f dB", f1, snrF1), 12, y0 + 2 * line, text);
+        canvas.drawText(String.format("f2  %d Hz   SNR %.1f dB", f2, snrF2), 12, y0 + 3 * line, text);
 
-        text.setColor(Color.WHITE);
-        text.setTextSize(50);
-        canvas.drawText(
-                String.format(
-                        "%d:%.1f, %d:%.1f, %d:%.1f", //, %f, %f, %f",
-                        fOae,
-                        snr,
-                        f2,
-                        snr_f2,
-                        f1,
-                        snr_f1),
-                //,vol1,vol3a,vol3b),
-                500,
-                100,
-                text);
+        // Split the rest: spectrum above, time domain below.
+        float specTop = y0 + 3 * line + 12 * sp;
+        float specBottom = specTop + (h - specTop) * 0.55f;
+        float timeTop = specBottom + 48 * sp;   // room for the kHz labels and the time-plot title
+        drawSpectrum(b, f1, f2, fOae, red, green, specTop, specBottom, w, sp);
+        drawTimeDomain(b, timeTop, h - 6 * sp, w, sp);
 
         holder.unlockCanvasAndPost(canvas);
+    }
+
+    /**
+     * Hann-windowed spectrum, 0-6 kHz, in dB relative to its peak. Without the
+     * window, leakage skirts from the probe tones bury the 2f1-f2 region.
+     */
+    private void drawSpectrum(short[] b, int f1, int f2, int fOae, int red, int green,
+                              float top, float bottom, float w, float sp) {
+        int n = b.length;
+        double[] windowed = new double[n];
+        for (int i = 0; i < n; i++) {
+            windowed[i] = b[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)));
+        }
+        double[] mag = this.useCustomFFT ? new FFT().Fft(windowed) : MeasureFragment.fftnative(windowed, n);
+
+        final double rangeDb = 100;
+        final double maxHz = 6000;
+        int maxBin = (int) (maxHz / Constants.samplingRate * n);
+        double peakDb = -1e9;
+        double[] db = new double[maxBin];
+        for (int i = 1; i < maxBin; i++) {
+            db[i] = 20 * Math.log10(mag[i] + 1e-9);
+            if (db[i] > peakDb) peakDb = db[i];
+        }
+        float left = 44 * sp, plotW = w - left - 8;
+        float plotH = bottom - top;
+
+        Paint grid = new Paint(Paint.ANTI_ALIAS_FLAG);
+        grid.setColor(Color.argb(90, 255, 255, 255));
+        grid.setStrokeWidth(1);
+        Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+        label.setColor(Color.argb(200, 255, 255, 255));
+        label.setTextSize(11 * sp);
+        for (int d = 0; d <= rangeDb; d += 20) {
+            float y = top + (float) (d / rangeDb) * plotH;
+            canvas.drawLine(left, y, left + plotW, y, grid);
+            canvas.drawText(d == 0 ? "0 dB" : "-" + d, 4, y + 4 * sp, label);
+        }
+        for (int k = 0; k <= 6; k++) {
+            float x = left + (float) (k * 1000 / maxHz) * plotW;
+            canvas.drawLine(x, top, x, bottom, grid);
+            String tick = k + "k";
+            float tw = label.measureText(tick);
+            canvas.drawText(tick, Math.min(x - tw / 2, w - tw - 2), bottom + 14 * sp, label);
+        }
+
+        // Tone markers: transmitted f1/f2 in red, expected 2f1-f2 in green.
+        Paint marker = new Paint(Paint.ANTI_ALIAS_FLAG);
+        marker.setStrokeWidth(2);
+        int[] freqs = {f1, f2, fOae};
+        int[] colors = {red, red, green};
+        for (int k = 0; k < freqs.length; k++) {
+            float x = left + (float) (freqs[k] / maxHz) * plotW;
+            marker.setColor(colors[k]);
+            canvas.drawLine(x, top, x, bottom, marker);
+        }
+
+        // Peak-hold decimation so narrow tones survive several bins per pixel.
+        Paint trace = new Paint(Paint.ANTI_ALIAS_FLAG);
+        trace.setColor(Color.rgb(110, 200, 255));   // distinct from the red/green markers
+        trace.setStrokeWidth(2.5f);
+        trace.setStyle(Paint.Style.STROKE);
+        Path path = new Path();
+        int cols = (int) plotW;
+        for (int c = 0; c < cols; c++) {
+            int i0 = Math.max(1, (int) ((long) c * maxBin / cols));
+            int i1 = Math.max(i0 + 1, (int) ((long) (c + 1) * maxBin / cols));
+            double v = -1e9;
+            for (int i = i0; i < i1 && i < maxBin; i++) v = Math.max(v, db[i]);
+            double rel = Math.max(-rangeDb, Math.min(0, v - peakDb));
+            float y = top + (float) (-rel / rangeDb) * plotH;
+            if (c == 0) path.moveTo(left + c, y); else path.lineTo(left + c, y);
+        }
+        canvas.drawPath(path, trace);
+    }
+
+    /** Last 5 ms of mic input against full scale, to spot clipping (flat tops). */
+    private void drawTimeDomain(short[] b, float top, float bottom, float w, float sp) {
+        int peak = 0, clipped = 0;
+        for (short v : b) {
+            int a = Math.abs((int) v);
+            if (a > peak) peak = a;
+            if (a >= 32700) clipped++;
+        }
+        boolean clipping = clipped > 0;
+        double peakFs = peak / 32768.0;
+        double peakDbfs = peak > 0 ? 20 * Math.log10(peakFs) : -120;
+
+        Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+        label.setTextSize(13 * sp);
+        label.setColor(clipping ? Color.rgb(255, 80, 80) : Color.WHITE);
+        canvas.drawText(String.format("Mic input, last 5 ms   peak %.2f FS (%.1f dBFS)%s",
+                peakFs, peakDbfs, clipping ? "  CLIPPING" : ""), 12, top - 8 * sp, label);
+
+        float mid = (top + bottom) / 2, half = (bottom - top) / 2;
+        Paint fullScale = new Paint();
+        fullScale.setColor(Color.argb(160, 255, 80, 80));
+        fullScale.setStrokeWidth(2);
+        canvas.drawLine(0, top, w, top, fullScale);
+        canvas.drawLine(0, bottom, w, bottom, fullScale);
+        Paint zero = new Paint();
+        zero.setColor(Color.argb(90, 255, 255, 255));
+        canvas.drawLine(0, mid, w, mid, zero);
+
+        int n = Math.min(b.length, Constants.samplingRate / 200);
+        Paint wave = new Paint(Paint.ANTI_ALIAS_FLAG);
+        wave.setColor(clipping ? Color.rgb(255, 80, 80) : Color.rgb(255, 220, 90));
+        wave.setStrokeWidth(2.5f);
+        wave.setStyle(Paint.Style.STROKE);
+        Path path = new Path();
+        for (int i = 0; i < n; i++) {
+            float x = (float) i / (n - 1) * w;
+            float y = mid - b[b.length - n + i] / 32768f * half;
+            if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+        }
+        canvas.drawPath(path, wave);
     }
 
     public void checkAction(int c, boolean isChecked) {
