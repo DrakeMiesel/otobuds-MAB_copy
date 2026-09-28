@@ -301,6 +301,7 @@ public class MeasureFragment extends Fragment {
         Constants.initbuffer = new short[n][Constants.PROCESS_WINDOW_LENGTH];
         Constants.sumbuffer = new double[n][Constants.PROCESS_WINDOW_LENGTH];
         Constants.complete=new boolean[n];
+        Constants.done = new boolean[n];   // nothing measured yet: the chart shows no labels
         Constants.numTries = new int[n];
         Constants.signal = new double[n];
         Constants.noise = new double[n];
@@ -515,6 +516,8 @@ public class MeasureFragment extends Fragment {
                     Constants.lineData2.add(new Entry(xx, (float) 0));
                 }
             }
+            // Placeholder chart before any test: nothing measured, so no labels.
+            Constants.done = new boolean[numfreqs];
             Grapher.graph(barChart, lineChart, getActivity(), Constants.graphData, Constants.lineData1, Constants.lineData2, false);
 
 //            boolean result2=checkStatus(getActivity());
@@ -616,9 +619,11 @@ public class MeasureFragment extends Fragment {
 //            if (Constants.SHOW_RESULT) {
                 if (finalNcounter >= Constants.BAND_PASS_THRESH) {
                     result.setText("Pass");
+                    result.setTextColor(a.getResources().getColor(R.color.pass, null));
                     return true;
                 } else {
                     result.setText("Refer");
+                    result.setTextColor(a.getResources().getColor(R.color.fail, null));
                     return false;
                 }
 //            }

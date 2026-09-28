@@ -651,6 +651,7 @@ public class CheckProbeFragment extends Fragment {
         view.findViewById(R.id.resultChart).setVisibility(View.GONE);
         view.findViewById(R.id.resultLengthRow).setVisibility(View.GONE);
         view.findViewById(R.id.toggleDetails).setVisibility(View.GONE);
+        view.findViewById(R.id.resultCard).setVisibility(View.GONE);
     }
 
     private static int statusColor(String status) {
@@ -660,6 +661,7 @@ public class CheckProbeFragment extends Fragment {
 
     private void showReport(String profile, ProbeProfiles.Profile reference, boolean cancelled, boolean openAir) {
         lastReport = ProbeReport.build(checkResults, reference, profile, openAir);
+        view.findViewById(R.id.resultCard).setVisibility(View.VISIBLE);
         TextView verdict = view.findViewById(R.id.checkVerdict);
         verdict.setText(lastReport.verdict + (cancelled ? " (partial)" : ""));
         verdict.setTextColor(statusColor(lastReport.verdict));

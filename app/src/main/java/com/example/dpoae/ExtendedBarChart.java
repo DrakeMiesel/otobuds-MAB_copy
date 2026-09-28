@@ -21,6 +21,13 @@ public class ExtendedBarChart extends BarChart {
     private final android.graphics.Paint errorPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.Paint labelPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
+    // Frequencies measured so far (Constants.done); others get no label or error bar.
+    private boolean[] measured;
+
+    void setMeasured(boolean[] done) {
+        this.measured = done == null ? null : done.clone();
+    }
+
     void setErrorBars(double[] errors) {
         this.errorBars = errors == null ? null : errors.clone();
         errorPaint.setColor(android.graphics.Color.rgb(60, 60, 60));
@@ -77,6 +84,7 @@ public class ExtendedBarChart extends BarChart {
         com.github.mikephil.charting.utils.Transformer t = getTransformer(com.github.mikephil.charting.components.YAxis.AxisDependency.LEFT);
         for (int i = 0; i < set.getEntryCount() && i < errorBars.length; i++) {
             com.github.mikephil.charting.data.BarEntry e = set.getEntryForIndex(i);
+            if (measured != null && (i >= measured.length || !measured[i])) continue;
             double err = Math.max(0, errorBars[i]);
             float lo = (float) Math.max(yMin, e.getY() - err), hi = (float) Math.min(yMax, e.getY() + err);
             float top = (float) Math.max(e.getY(), 0) > hi ? Math.max(e.getY(), 0) : hi;

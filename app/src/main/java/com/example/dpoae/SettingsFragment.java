@@ -87,7 +87,7 @@ public class SettingsFragment extends Fragment {
         final CheckBox c3 = view.findViewById(R.id.check3);
         final CheckBox c4 = view.findViewById(R.id.check4);
         final TextView tv8 = view.findViewById(R.id.textView8);
-        tv8.setText("Phone ID: "+Constants.phone);
+        tv8.setText("Settings · " + Constants.phone);
 
         buildInfo = view.findViewById(R.id.buildInfo);
         updateBuildInfo();
@@ -302,7 +302,10 @@ public class SettingsFragment extends Fragment {
                 field.setImeOptions(EditorInfo.IME_ACTION_DONE);
                 field.setSelectAllOnFocus(true);
                 field.setGravity(Gravity.CENTER);
-                field.setText(current[col] != null ? String.valueOf(current[col]) : "");
+                // Up to 4 decimals, no trailing zeros (0.5, 0.8128)
+                field.setText(current[col] != null
+                        ? new java.text.DecimalFormat("0.####", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(current[col])
+                        : "");
                 field.addTextChangedListener(volumeWatcher(field, i, col));
                 cells[col + 1] = field;
             }

@@ -23,7 +23,7 @@
     <item
         android:id="@+id/action_checkProbe"
         android:enabled="true"
-        android:icon="@drawable/ic_baseline_settings_24"
+        android:icon="@drawable/ic_probe_tune_24"
         android:title="Probe"
         app:showAsAction="always|withText" />
 </menu>

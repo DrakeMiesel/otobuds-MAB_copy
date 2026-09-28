@@ -139,6 +139,7 @@ public class Grapher {
 
         if (barChart instanceof ExtendedBarChart) {
             // The chart draws each value label above its error bar instead.
+            ((ExtendedBarChart) barChart).setMeasured(Constants.done);
             ((ExtendedBarChart) barChart).setErrorBars(Constants.snr_err);
             dataset.setDrawValues(false);
         }

@@ -39,7 +39,10 @@
         android:clickable="false"
         app:menu="@menu/menu"
         android:contextClickable="false"
-        app:itemBackground="?android:attr/windowBackground"
+        app:itemBackground="@android:color/white"
+        app:itemIconTint="@color/nav_item"
+        app:itemTextColor="@color/nav_item"
+        app:elevation="8dp"
         app:layout_constraintBottom_toBottomOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

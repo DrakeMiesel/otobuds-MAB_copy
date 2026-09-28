@@ -1,9 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#2395f3</color>
-    <color name="colorPrimaryDark">#1c76d3</color>
-    <color name="colorAccent">#D81B60</color>
+    <!-- One blue accent across the app; green/amber/red only for results. -->
+    <color name="colorPrimary">#1565C0</color>
+    <color name="colorPrimaryDark">#0D47A1</color>
+    <color name="colorAccent">#1565C0</color>
     <color name="colorTeal">#51B6D1</color>
-    <color name="colorDarkGreen">#33a532</color>
-    <color name="colorDarkRed">#ffcc0000</color>
+    <color name="colorDarkGreen">#2E7D32</color>
+    <color name="colorDarkRed">#C62828</color>
+
+    <color name="appBackground">#F2F4F8</color>
+    <color name="cardBackground">#FFFFFF</color>
+    <color name="textPrimary">#1F2933</color>
+    <color name="textSecondary">#5F6B7A</color>
+    <color name="divider">#D5DCE5</color>
+    <color name="pass">#2E7D32</color>
+    <color name="warn">#B26A00</color>
+    <color name="fail">#C62828</color>
+    <color name="navInactive">#7A8594</color>
 </resources>
