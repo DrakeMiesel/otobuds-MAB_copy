@@ -713,18 +713,25 @@ public class MeasureFragment extends Fragment {
 //                public void run() {
 //            if (Constants.SHOW_RESULT) {
                 if (finalNcounter >= Constants.BAND_PASS_THRESH) {
-                    result.setText("Pass");
-                    result.setTextColor(a.getResources().getColor(R.color.pass, null));
+                    showResult(a, "Pass", R.color.pass);
                     return true;
                 } else {
-                    result.setText("Refer");
-                    result.setTextColor(a.getResources().getColor(R.color.fail, null));
+                    showResult(a, "Refer", R.color.fail);
                     return false;
                 }
 //            }
 //                }
 //            });
 //        }
+    }
+
+    /** "Result: " in the normal text colour, then the outcome in its pass/fail colour. */
+    private static void showResult(Activity a, String outcome, int color) {
+        android.text.SpannableString s = new android.text.SpannableString("Result: " + outcome);
+        s.setSpan(new android.text.style.ForegroundColorSpan(a.getResources().getColor(color, null)),
+                8, s.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        result.setTextColor(a.getResources().getColor(R.color.textPrimary, null));
+        result.setText(s);
     }
 
     public static double roundToHalf(double d) {

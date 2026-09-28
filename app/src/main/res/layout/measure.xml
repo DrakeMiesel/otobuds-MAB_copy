@@ -227,7 +227,7 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             app:contentPaddingTop="4dp"
-            app:contentPaddingBottom="2dp"
+            app:contentPaddingBottom="8dp"
             app:contentPaddingLeft="6dp"
             app:contentPaddingRight="6dp">
 
@@ -241,10 +241,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityLiveRegion="assertive"
-                    android:gravity="center"
-                    android:text="Result"
-                    android:textColor="@color/textSecondary"
-                    android:textSize="26sp"
+                    android:gravity="start"
+                    android:includeFontPadding="false"
+                    android:paddingStart="8dp"
+                    android:paddingTop="4dp"
+                    android:text="Result:"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="24sp"
                     android:textStyle="bold" />
 
                 <com.example.dpoae.ExtendedBarChart

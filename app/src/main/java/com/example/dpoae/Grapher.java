@@ -162,7 +162,8 @@ public class Grapher {
         barChart.getXAxis().setYOffset(-.5f);
         barChart.getXAxis().setAvoidFirstLastClipping(true);
         barChart.getXAxis().setTextSize(15);
-        barChart.setExtraBottomOffset(10f);   // room under the kHz labels
+        barChart.setMinOffset(6f);            // less empty space above the plot
+        barChart.setExtraBottomOffset(16f);   // room under the kHz labels
         // Label the axis by frequency (bars sit at f2/1000, e.g. 1.9 for the 2 kHz octave).
         barChart.getXAxis().setGranularity(1f);
         barChart.getXAxis().setLabelCount(7, false);
