@@ -38,6 +38,21 @@ final class ProbeReport {
     double[] refF1 = new double[4], refF2 = new double[4];
     int refLengthSec;
     boolean openAir;
+    /** Per tone length (s): one row per test frequency, for the results table and plot. */
+    final TreeMap<Integer, List<Row>> rows = new TreeMap<>();
+    final List<String> issues = new ArrayList<>();
+
+    /** Averages for one test frequency at one tone length. */
+    static final class Row {
+        int f1, f2, dp1Freq, dp2Freq, runs;
+        String status;
+        List<String> notes;
+        double f1Level, f1Sd, f2Level, f2Sd;
+        Double f1VsRef, f2VsRef;          // null without a saved reference
+        double dp1Snr, dp1Sd, dp1Dbc, dp2Snr, dp2Sd, dp2Dbc, h1Dbc, h2Dbc;
+        int dp1Det, dp2Det, h1Det, h2Det;
+        double noise, noiseLimit, peak;
+    }
 
     private ProbeReport() {
     }
@@ -129,6 +144,20 @@ final class ProbeReport {
                 }
                 rep.verdict = worse(rep.verdict, status);
 
+                Row row = new Row();
+                row.f1 = first.f1; row.f2 = first.f2; row.dp1Freq = first.dp1.freq; row.dp2Freq = first.dp2.freq;
+                row.runs = n; row.status = status; row.notes = notes;
+                row.f1Level = f1[0]; row.f1Sd = f1[1]; row.f2Level = f2[0]; row.f2Sd = f2[1];
+                if (refF1 != null) {
+                    row.f1VsRef = f1[0] - refF1[i];
+                    row.f2VsRef = f2[0] - refF2[i];
+                }
+                row.dp1Snr = dp1[0]; row.dp1Sd = dp1[1]; row.dp1Dbc = dp1c[0]; row.dp1Det = dp1det;
+                row.dp2Snr = dp2[0]; row.dp2Sd = dp2[1]; row.dp2Dbc = dp2c[0]; row.dp2Det = dp2det;
+                row.h1Dbc = h1[0]; row.h2Dbc = h2[0]; row.h1Det = h1det; row.h2Det = h2det;
+                row.noise = noise[0]; row.noiseLimit = first.noiseLimit; row.peak = peak;
+                rep.rows.computeIfAbsent(length, k -> new ArrayList<>()).add(row);
+
                 sb.append(String.format(Locale.US, "%d kHz  f1 %d  f2 %d Hz  %s\n",
                         Math.round(first.f2 / 1000f), first.f1, first.f2, status));
                 sb.append(String.format(Locale.US, " tones  f1 %s  f2 %s\n", ms(f1, n), ms(f2, n)));
@@ -159,6 +188,7 @@ final class ProbeReport {
                     + "run a detailed check (5+ runs) to confirm.\n");
         }
         rep.text = sb.toString();
+        rep.issues.addAll(issues);
         return rep;
     }
 

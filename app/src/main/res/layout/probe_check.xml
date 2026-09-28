@@ -139,13 +139,6 @@
                 android:textColor="#666666"
                 android:textSize="12sp" />
 
-            <Button
-                android:id="@+id/quickCheck"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Quick check (1 run, 6 s)" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -159,63 +152,31 @@
                     android:text="Runs" />
 
                 <Spinner
-                    android:id="@+id/detailRuns"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/checkRuns"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:minHeight="48dp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="runs of each length"
-                    android:textColor="#666666" />
-            </LinearLayout>
+                    android:layout_marginStart="8dp"
+                    android:text="Length" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="wrap_content"
+                <Spinner
+                    android:id="@+id/checkLength"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="4dp"
-                    android:text="Lengths" />
-
-                <CheckBox
-                    android:id="@+id/len2"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="2s" />
-
-                <CheckBox
-                    android:id="@+id/len4"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="4s" />
-
-                <CheckBox
-                    android:id="@+id/len6"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="6s" />
-
-                <CheckBox
-                    android:id="@+id/len10"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="10s" />
+                    android:layout_weight="1.4"
+                    android:minHeight="48dp" />
             </LinearLayout>
 
             <Button
-                android:id="@+id/detailedCheck"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:id="@+id/runCheck"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Detailed check (averages)"
-                android:textAllCaps="false" />
+                android:text="Run check" />
 
             <ProgressBar
                 android:id="@+id/checkProgress"
@@ -256,13 +217,79 @@
                 android:textSize="28sp"
                 android:textStyle="bold" />
 
+            <LinearLayout
+                android:id="@+id/resultLengthRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Show results for" />
+
+                <Spinner
+                    android:id="@+id/resultLength"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/resultSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#444444"
+                android:textSize="13sp" />
+
+            <com.example.dpoae.ProbeCheckChart
+                android:id="@+id/resultChart"
+                android:layout_width="match_parent"
+                android:layout_height="230dp"
+                android:layout_marginTop="4dp"
+                android:visibility="gone" />
+
+            <TableLayout
+                android:id="@+id/resultTable"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:stretchColumns="*" />
+
+            <TextView
+                android:id="@+id/resultIssues"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/resultSaved"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="#777777"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/toggleDetails"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Show details"
+                android:textAllCaps="false"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/checkReport"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:fontFamily="monospace"
                 android:textIsSelectable="true"
-                android:textSize="11sp" />
+                android:textSize="11sp"
+                android:visibility="gone" />
 
             <Button
                 android:id="@+id/gotoAdjust"

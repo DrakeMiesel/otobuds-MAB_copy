@@ -29,6 +29,8 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
+import android.widget.TableLayout;
+import android.widget.TableRow;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
@@ -76,6 +78,8 @@ public class CheckProbeFragment extends Fragment {
     private final List<ProbeAnalysis.Result> checkResults = new ArrayList<>();
     private ProbeReport lastReport;
     private static final Integer[] RUN_CHOICES = {1, 2, 3, 5, 10, 20};
+    private static final String[] LENGTH_CHOICES = {"2 s", "4 s", "6 s", "10 s", "All lengths"};
+    private static final int[][] LENGTH_VALUES = {{2}, {4}, {6}, {10}, {2, 4, 6, 10}};
 
     @Override
     public void onStop() {
@@ -333,28 +337,28 @@ public class CheckProbeFragment extends Fragment {
         view.findViewById(R.id.gotoAdjust).setOnClickListener(v ->
                 ((RadioButton) view.findViewById(R.id.modeAdjust)).setChecked(true));
 
-        Spinner runs = view.findViewById(R.id.detailRuns);
+        Spinner runs = view.findViewById(R.id.checkRuns);
         ArrayAdapter<Integer> runAdapter = new ArrayAdapter<>(getActivity(), android.R.layout.simple_spinner_item, RUN_CHOICES);
         runAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         runs.setAdapter(runAdapter);
-        runs.setSelection(3);                      // 5 runs
+        runs.setSelection(0);                      // 1 run
+        Spinner length = view.findViewById(R.id.checkLength);
+        ArrayAdapter<String> lengthAdapter = new ArrayAdapter<>(getActivity(), android.R.layout.simple_spinner_item, LENGTH_CHOICES);
+        lengthAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        length.setAdapter(lengthAdapter);
+        length.setSelection(2);                    // 6 s, like a measurement
 
         RadioGroup setup = view.findViewById(R.id.setupGroup);
         setup.setOnCheckedChangeListener((g, id) -> updateSetupHelp());
         updateSetupHelp();
 
-        view.findViewById(R.id.quickCheck).setOnClickListener(v -> startCheck(new int[]{6}, 1));
-        view.findViewById(R.id.detailedCheck).setOnClickListener(v -> {
-            List<Integer> lengths = new ArrayList<>();
-            int[][] boxes = {{R.id.len2, 2}, {R.id.len4, 4}, {R.id.len6, 6}, {R.id.len10, 10}};
-            for (int[] b : boxes) if (((CheckBox) view.findViewById(b[0])).isChecked()) lengths.add(b[1]);
-            if (lengths.isEmpty()) {
-                Toast.makeText(getActivity(), "Choose at least one tone length", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            int[] ls = new int[lengths.size()];
-            for (int i = 0; i < ls.length; i++) ls[i] = lengths.get(i);
-            startCheck(ls, (Integer) runs.getSelectedItem());
+        view.findViewById(R.id.runCheck).setOnClickListener(v ->
+                startCheck(LENGTH_VALUES[length.getSelectedItemPosition()], (Integer) runs.getSelectedItem()));
+        view.findViewById(R.id.toggleDetails).setOnClickListener(v -> {
+            View details = view.findViewById(R.id.checkReport);
+            boolean show = details.getVisibility() != View.VISIBLE;
+            details.setVisibility(show ? View.VISIBLE : View.GONE);
+            ((Button) v).setText(show ? "Hide details" : "Show details");
         });
         view.findViewById(R.id.checkCancel).setOnClickListener(v -> {
             if (checker != null) checker.cancel();
@@ -495,8 +499,7 @@ public class CheckProbeFragment extends Fragment {
         }
         checkResults.clear();
         setChecking(true);
-        ((TextView) view.findViewById(R.id.checkVerdict)).setText("");
-        ((TextView) view.findViewById(R.id.checkReport)).setText("");
+        clearResults();
         final String profile = ProbeProfiles.active(getActivity());
         final ProbeProfiles.Profile reference = ProbeProfiles.get(getActivity(), profile);
         final boolean openAir = openAir();
@@ -534,25 +537,140 @@ public class CheckProbeFragment extends Fragment {
         checker.start();
     }
 
+    private void clearResults() {
+        ((TextView) view.findViewById(R.id.checkVerdict)).setText("");
+        ((TextView) view.findViewById(R.id.resultSummary)).setText("");
+        ((TextView) view.findViewById(R.id.resultIssues)).setText("");
+        ((TextView) view.findViewById(R.id.resultSaved)).setText("");
+        ((TextView) view.findViewById(R.id.checkReport)).setText("");
+        ((TableLayout) view.findViewById(R.id.resultTable)).removeAllViews();
+        view.findViewById(R.id.resultChart).setVisibility(View.GONE);
+        view.findViewById(R.id.resultLengthRow).setVisibility(View.GONE);
+        view.findViewById(R.id.toggleDetails).setVisibility(View.GONE);
+    }
+
+    private static int statusColor(String status) {
+        return ProbeReport.PASS.equals(status) ? Color.rgb(27, 127, 59)
+                : ProbeReport.WARN.equals(status) ? Color.rgb(178, 106, 0) : Color.rgb(179, 38, 30);
+    }
+
     private void showReport(String profile, ProbeProfiles.Profile reference, boolean cancelled, boolean openAir) {
         lastReport = ProbeReport.build(checkResults, reference, profile, openAir);
         TextView verdict = view.findViewById(R.id.checkVerdict);
-        verdict.setText(lastReport.verdict + (cancelled ? " (cancelled, partial)" : ""));
-        verdict.setTextColor(ProbeReport.PASS.equals(lastReport.verdict) ? Color.rgb(27, 127, 59)
-                : ProbeReport.WARN.equals(lastReport.verdict) ? Color.rgb(178, 106, 0) : Color.rgb(179, 38, 30));
+        verdict.setText(lastReport.verdict + (cancelled ? " (partial)" : ""));
+        verdict.setTextColor(statusColor(lastReport.verdict));
+
+        // Per-length results: default to the longest; a picker if several ran.
+        final List<Integer> lengths = new ArrayList<>(lastReport.rows.keySet());
+        Spinner picker = view.findViewById(R.id.resultLength);
+        List<String> labels = new ArrayList<>();
+        for (int l : lengths) labels.add(l + " s tones");
+        ArrayAdapter<String> a = new ArrayAdapter<>(getActivity(), android.R.layout.simple_spinner_item, labels);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        picker.setAdapter(a);
+        picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) {
+                renderLength(lengths.get(pos), openAir);
+            }
+
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> p) {
+            }
+        });
+        picker.setSelection(lengths.size() - 1);
+        view.findViewById(R.id.resultLengthRow).setVisibility(lengths.size() > 1 ? View.VISIBLE : View.GONE);
+        if (!lengths.isEmpty()) renderLength(lengths.get(lengths.size() - 1), openAir);
+
+        StringBuilder issues = new StringBuilder();
+        if (lastReport.issues.isEmpty()) {
+            issues.append("No problems found.");
+        } else {
+            for (String s : lastReport.issues) issues.append("• ").append(s).append("\n");
+        }
+        boolean singleRun = true;
+        for (ProbeAnalysis.Result r : checkResults) if (r.run > 1) singleRun = false;
+        if (singleRun && !ProbeReport.PASS.equals(lastReport.verdict)) {
+            issues.append("\nOne run flags noise as a product about 6 % of the time: repeat with 5+ runs to confirm.");
+        }
+        ((TextView) view.findViewById(R.id.resultIssues)).setText(issues.toString().trim());
+
         String saved;
         try {
             File f = ProbeReport.saveCsv(getActivity(), checkResults, profile, openAir);
-            saved = "\nSaved: " + f.getName();
+            saved = "Saved " + f.getName();
         } catch (Exception e) {
-            saved = "\nCSV not saved: " + e.getMessage();
+            saved = "CSV not saved: " + e.getMessage();
         }
-        ((TextView) view.findViewById(R.id.checkReport)).setText(lastReport.text + saved);
+        ((TextView) view.findViewById(R.id.resultSaved)).setText(saved);
+        ((TextView) view.findViewById(R.id.checkReport)).setText(lastReport.text);
+        view.findViewById(R.id.toggleDetails).setVisibility(View.VISIBLE);
         ((TextView) view.findViewById(R.id.checkStatus)).setText("");
     }
 
+    /** Plot + table for one tone length. */
+    private void renderLength(int length, boolean openAir) {
+        List<ProbeReport.Row> rows = lastReport.rows.get(length);
+        if (rows == null) return;
+        int runs = rows.isEmpty() ? 0 : rows.get(0).runs;
+        ((TextView) view.findViewById(R.id.resultSummary)).setText(String.format(java.util.Locale.US,
+                "%s · %d s tones · %d %s · bars: mean SNR%s",
+                openAir ? "Open air" : "Enclosed tube", length, runs, runs == 1 ? "run" : "runs",
+                runs > 1 ? " ± SD" : ""));
+        ProbeCheckChart chart = view.findViewById(R.id.resultChart);
+        chart.setRows(rows);
+        chart.setVisibility(View.VISIBLE);
+
+        TableLayout table = view.findViewById(R.id.resultTable);
+        table.removeAllViews();
+        boolean ref = !rows.isEmpty() && rows.get(0).f1VsRef != null;
+        table.addView(tableRow(true, Color.TRANSPARENT, "f2", ref ? "f1 / f2 dB\n(vs ref)" : "f1 / f2\ndB",
+                "2f1−f2", "2f2−f1", "Result"));
+        for (ProbeReport.Row r : rows) {
+            String tones = String.format(java.util.Locale.US, "%.1f / %.1f", r.f1Level, r.f2Level);
+            if (r.f1VsRef != null) tones += String.format(java.util.Locale.US, "\n(%+.1f / %+.1f)", r.f1VsRef, r.f2VsRef);
+            table.addView(tableRow(false, statusColor(r.status),
+                    String.format(java.util.Locale.US, "%.1f kHz", r.f2 / 1000f),
+                    tones,
+                    product(r.dp1Det, r.runs, r.dp1Dbc),
+                    product(r.dp2Det, r.runs, r.dp2Dbc),
+                    r.status + (r.notes.isEmpty() ? "" : "\n" + String.join(", ", r.notes))));
+        }
+    }
+
+    /** "n.d." or "-71 dBc\n3/5 runs" for a distortion product. */
+    private static String product(int detections, int runs, double dbc) {
+        if (detections == 0) return "n.d.";
+        return String.format(java.util.Locale.US, "%.0f dBc\n%d/%d runs", dbc, detections, runs);
+    }
+
+    private TableRow tableRow(boolean header, int statusColor, String... cells) {
+        TableRow row = new TableRow(getActivity());
+        int pad = (int) (6 * getResources().getDisplayMetrics().density);
+        for (int i = 0; i < cells.length; i++) {
+            TextView t = new TextView(getActivity());
+            t.setText(cells[i]);
+            t.setPadding(pad / 2, pad, pad / 2, pad);
+            t.setTextSize(header ? 12 : 13);
+            t.setGravity(android.view.Gravity.CENTER);
+            if (header) {
+                t.setTypeface(null, android.graphics.Typeface.BOLD);
+                t.setTextColor(Color.rgb(80, 80, 80));
+            } else if (i == cells.length - 1) {
+                t.setTextColor(Color.WHITE);
+                t.setTypeface(null, android.graphics.Typeface.BOLD);
+                t.setBackgroundColor(statusColor);
+            } else if ((i == 2 || i == 3) && !cells[i].equals("n.d.")) {
+                t.setTextColor(i == 2 ? Color.rgb(179, 38, 30) : Color.rgb(178, 106, 0));   // product present
+            }
+            row.addView(t);
+        }
+        row.setBackgroundColor(header ? Color.rgb(240, 240, 240) : Color.TRANSPARENT);
+        return row;
+    }
+
     private void setChecking(boolean running) {
-        for (int id : new int[]{R.id.quickCheck, R.id.detailedCheck, R.id.profileLoad, R.id.profileSave,
+        for (int id : new int[]{R.id.runCheck, R.id.checkRuns, R.id.checkLength, R.id.profileLoad, R.id.profileSave,
                 R.id.profileDelete, R.id.modeAdjust, R.id.setupTube, R.id.setupOpenAir}) {
             view.findViewById(id).setEnabled(!running);
         }
