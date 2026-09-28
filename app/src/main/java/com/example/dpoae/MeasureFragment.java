@@ -1484,6 +1484,19 @@ public class MeasureFragment extends Fragment {
         Constants.CurrentFragment = this;
         Constants.MeasureFragment = this;
         calibration_reminder();
+        showProbeInUse();
+    }
+
+    /** "Probe: <calibration>" on the Patient card, flagged if its volumes were changed but not saved. */
+    private void showProbeInUse() {
+        View root = getView();
+        if (root == null || getActivity() == null) return;
+        TextView tv = root.findViewById(R.id.probeInUse);
+        String name = ProbeProfiles.active(getActivity());
+        ProbeProfiles.Profile saved = ProbeProfiles.get(getActivity(), name);
+        boolean modified = ProbeProfiles.isModified(getActivity(), name, saved);
+        tv.setText("Probe: " + name + (modified ? " (unsaved changes)" : ""));
+        tv.setTextColor(getResources().getColor(modified ? R.color.warn : R.color.textSecondary, null));
     }
 
     @Override
