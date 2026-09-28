@@ -166,6 +166,8 @@ public class Constants {
     static int[] f2=new int[4];
     static int[] oaes=new int[4];
     static int[] oaes2=new int[4];
+    // f2 values from the phone profile, before any saved overrides
+    static int[] f2Defaults=new int[4];
 
     static String android_id;
     public static void init(Context context) {
@@ -245,6 +247,7 @@ public class Constants {
             f2[3]=4969;
         }
 
+        f2Defaults=f2.clone();
         freqs=new boolean[f2.length];
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         for (int i = 0; i < freqs.length; i++) {
@@ -313,6 +316,36 @@ public class Constants {
             /////////////////////////////////////////??
             populateVolume(context);
         }
+    }
+
+    /**
+     * Change the f2 of one test frequency: updates f1 (f2 / 1.22), the
+     * distortion-product frequencies and lookups, carries the volumes over to
+     * the new frequencies, and saves it (f2Value_i), as the probe screen's
+     * f2 field does.
+     */
+    public static void setF2(Context context, int index, int newF2) {
+        int newF1 = (int) (newF2 / 1.22);
+        int prevF2 = octaves.get(index);
+        int prevF1 = f1[index];
+
+        octaves.set(index, newF2);
+        f2[index] = newF2;
+        f1[index] = newF1;
+        oaes[index] = (int) Math.round(2 * newF1 - newF2);
+        oaes2[index] = 2 * newF2 - newF1;
+        freqLookup.put(newF2, newF1);
+        oaeLookup.put(newF2, oaes[index]);
+        oaeLookup2.put(newF2, oaes2[index]);
+
+        if (vol1Lookup.containsKey(prevF2)) vol1Lookup.put(newF2, vol1Lookup.get(prevF2));
+        if (vol1Lookup.containsKey(prevF1)) vol1Lookup.put(newF1, vol1Lookup.get(prevF1));
+        if (vol3Lookup.containsKey(prevF2)) vol3Lookup.put(newF2, vol3Lookup.get(prevF2));
+        if (vol3Lookup.containsKey(prevF1)) vol3Lookup.put(newF1, vol3Lookup.get(prevF1));
+
+        SharedPreferences.Editor editor = PreferenceManager.getDefaultSharedPreferences(context).edit();
+        editor.putInt("f2Value_" + index, newF2);
+        editor.commit();
     }
 
     public static void populateVolume(Context context) {

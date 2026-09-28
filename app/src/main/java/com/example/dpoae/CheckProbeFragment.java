@@ -24,7 +24,11 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.ProgressBar;
+import android.widget.Spinner;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
@@ -36,6 +40,9 @@ import androidx.fragment.app.FragmentActivity;
 
 import android.widget.EditText;
 
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 
 public class CheckProbeFragment extends Fragment {
@@ -64,8 +71,15 @@ public class CheckProbeFragment extends Fragment {
     private static final int TONE_BOTH = 0, TONE_F1 = 1, TONE_F2 = 2;
     private int toneMode = TONE_BOTH;
 
+    // Probe check (quick/detailed) and saved probe calibrations.
+    private ProbeChecker checker;
+    private final List<ProbeAnalysis.Result> checkResults = new ArrayList<>();
+    private ProbeReport lastReport;
+    private static final Integer[] RUN_CHOICES = {1, 2, 3, 5, 10, 20};
+
     @Override
     public void onStop() {
+        if (checker != null) checker.cancel();
         this.isRunning = false;
         this.isDrawing = false;
         this.StopSpeakersAndMic();
@@ -137,36 +151,7 @@ public class CheckProbeFragment extends Fragment {
                 }
                 else
                 {
-                    // let's update f1 from f2
-                    int f1 = (int) (vv / 1.22);
-                    int oae = (int) Math.round(2 * f1 - vv);
-                    int oae2 = 2 * vv - f1;
-
-                    // Get old frequencies
-                    int prevF2 = Constants.octaves.get(freqIndex);
-                    int prevF1 = Constants.f1[freqIndex];
-
-                    // let's set f2 to the entered value
-                    Constants.octaves.set(freqIndex, vv);
-                    Constants.f2[freqIndex] = vv;
-
-                    // Update related frequencies
-                    Constants.freqLookup.put(vv, f1);
-                    Constants.oaeLookup.put(vv, oae);
-                    Constants.oaeLookup2.put(vv, oae2);
-                    Constants.f1[freqIndex] = f1;
-
-                    // Update related volume.
-                    Constants.vol1Lookup.put(vv, Constants.vol1Lookup.get(prevF2));
-                    Constants.vol1Lookup.put(f1, Constants.vol1Lookup.get(prevF1));
-                    Constants.vol3Lookup.put(vv, Constants.vol3Lookup.get(prevF2));
-                    Constants.vol3Lookup.put(f1, Constants.vol3Lookup.get(prevF1));
-
-                    // let's persist the new f2 for the frequency index
-                    // Save the new value in preferences
-                    SharedPreferences.Editor editor = PreferenceManager.getDefaultSharedPreferences(getActivity()).edit();
-                    editor.putInt("f2Value_" + freqIndex, vv);
-                    editor.commit();
+                    Constants.setF2(getActivity(), freqIndex, vv);
 
                     if (isDrawing) RunNow();
                 }
@@ -287,6 +272,8 @@ public class CheckProbeFragment extends Fragment {
         freqIndex=-1;
         ((RadioButton)view.findViewById(R.id.khz3)).setChecked(true);
 
+        initProbeCheck();
+
         view.setVisibility(View.VISIBLE);
 
         surfaceView.setVisibility(View.VISIBLE);
@@ -321,6 +308,225 @@ public class CheckProbeFragment extends Fragment {
         }).start();
 
         return view;
+    }
+
+    // ------------------------------------------------------------------
+    // Probe check and saved calibrations
+
+    private void initProbeCheck() {
+        final Button buttonDraw = view.findViewById(R.id.buttonDraw);
+        RadioGroup modes = view.findViewById(R.id.probeModeGroup);
+        modes.setOnCheckedChangeListener((group, id) -> {
+            boolean adjust = id == R.id.modeAdjust;
+            view.findViewById(R.id.adjustPanel).setVisibility(adjust ? View.VISIBLE : View.GONE);
+            view.findViewById(R.id.checkPanel).setVisibility(adjust ? View.GONE : View.VISIBLE);
+            if (!adjust && isDrawing) {           // leave the live tone check running only in its own mode
+                isDrawing = false;
+                buttonDraw.setText("Start");
+                StopSpeakersAndMic();
+            }
+            if (adjust) {
+                freqIndex = -1;                    // refresh the fields from the current calibration
+                UpdateFreqIndex();
+            }
+        });
+        view.findViewById(R.id.gotoAdjust).setOnClickListener(v ->
+                ((RadioButton) view.findViewById(R.id.modeAdjust)).setChecked(true));
+
+        Spinner runs = view.findViewById(R.id.detailRuns);
+        ArrayAdapter<Integer> runAdapter = new ArrayAdapter<>(getActivity(), android.R.layout.simple_spinner_item, RUN_CHOICES);
+        runAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        runs.setAdapter(runAdapter);
+        runs.setSelection(3);                      // 5 runs
+
+        view.findViewById(R.id.quickCheck).setOnClickListener(v -> startCheck(new int[]{6}, 1));
+        view.findViewById(R.id.detailedCheck).setOnClickListener(v -> {
+            List<Integer> lengths = new ArrayList<>();
+            int[][] boxes = {{R.id.len2, 2}, {R.id.len4, 4}, {R.id.len6, 6}, {R.id.len10, 10}};
+            for (int[] b : boxes) if (((CheckBox) view.findViewById(b[0])).isChecked()) lengths.add(b[1]);
+            if (lengths.isEmpty()) {
+                Toast.makeText(getActivity(), "Choose at least one tone length", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            int[] ls = new int[lengths.size()];
+            for (int i = 0; i < ls.length; i++) ls[i] = lengths.get(i);
+            startCheck(ls, (Integer) runs.getSelectedItem());
+        });
+        view.findViewById(R.id.checkCancel).setOnClickListener(v -> {
+            if (checker != null) checker.cancel();
+        });
+
+        view.findViewById(R.id.profileLoad).setOnClickListener(v -> loadSelectedProfile());
+        view.findViewById(R.id.profileSave).setOnClickListener(v -> saveProfileDialog());
+        view.findViewById(R.id.profileDelete).setOnClickListener(v -> deleteSelectedProfile());
+        refreshProfiles();
+    }
+
+    private void refreshProfiles() {
+        Spinner sp = view.findViewById(R.id.profileSpinner);
+        List<String> names = ProbeProfiles.names(getActivity());
+        ArrayAdapter<String> a = new ArrayAdapter<>(getActivity(), android.R.layout.simple_spinner_item, names);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        sp.setAdapter(a);
+        String active = ProbeProfiles.active(getActivity());
+        int idx = names.indexOf(active);
+        sp.setSelection(Math.max(idx, 0));
+
+        ProbeProfiles.Profile p = ProbeProfiles.get(getActivity(), active);
+        StringBuilder info = new StringBuilder("In use: ").append(active);
+        if (ProbeProfiles.isModified(getActivity(), active, p)) info.append(" (modified, not saved)");
+        if (p != null) {
+            info.append(" · saved ").append(java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(p.savedAt)));
+            info.append(p.refF1 != null ? " · has reference levels" : " · no reference levels");
+        }
+        ProbeProfiles.Profile cur = ProbeProfiles.current();
+        info.append("\nf2 ");
+        for (int i = 0; i < 4; i++) info.append(i > 0 ? "/" : "").append(cur.f2[i]);
+        info.append(" Hz · Overall ");
+        for (int i = 0; i < 4; i++) info.append(i > 0 ? "/" : "").append(String.format(java.util.Locale.US, "%.2f", cur.base[i]));
+        ((TextView) view.findViewById(R.id.profileInfo)).setText(info);
+    }
+
+    private String selectedProfile() {
+        Object o = ((Spinner) view.findViewById(R.id.profileSpinner)).getSelectedItem();
+        return o == null ? ProbeProfiles.defaultsName() : o.toString();
+    }
+
+    private void loadSelectedProfile() {
+        String name = selectedProfile();
+        if (name.equals(ProbeProfiles.defaultsName())) {
+            ProbeProfiles.applyDefaults(getActivity());
+        } else {
+            ProbeProfiles.Profile p = ProbeProfiles.get(getActivity(), name);
+            if (p == null) return;
+            ProbeProfiles.apply(getActivity(), name, p);
+        }
+        freqIndex = -1;
+        UpdateFreqIndex();
+        refreshProfiles();
+        Toast.makeText(getActivity(), "Loaded " + name, Toast.LENGTH_SHORT).show();
+    }
+
+    private void saveProfileDialog() {
+        final EditText input = new EditText(getActivity());
+        String active = ProbeProfiles.active(getActivity());
+        input.setText(active.equals(ProbeProfiles.defaultsName()) ? "" : active);
+        input.setHint("Probe name, e.g. probe-07");
+        boolean hasRef = lastReport != null;
+        new android.app.AlertDialog.Builder(getActivity())
+                .setTitle("Save probe calibration")
+                .setMessage(hasRef
+                        ? "Saves the current frequencies and volumes, with the last check's tone levels as this probe's reference."
+                        : "Saves the current frequencies and volumes. Run a check first to also store reference tone levels.")
+                .setView(input)
+                .setPositiveButton("Save", (d, w) -> {
+                    String name = input.getText().toString().trim();
+                    if (name.isEmpty() || name.equals(ProbeProfiles.defaultsName())) {
+                        Toast.makeText(getActivity(), "Enter a name", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    ProbeProfiles.Profile p = ProbeProfiles.current();
+                    if (hasRef) {
+                        p.refF1 = lastReport.refF1;
+                        p.refF2 = lastReport.refF2;
+                        p.refLengthSec = lastReport.refLengthSec;
+                    }
+                    ProbeProfiles.save(getActivity(), name, p);
+                    refreshProfiles();
+                    Toast.makeText(getActivity(), "Saved " + name, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void deleteSelectedProfile() {
+        String name = selectedProfile();
+        if (name.equals(ProbeProfiles.defaultsName())) {
+            Toast.makeText(getActivity(), "The phone defaults can't be deleted", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new android.app.AlertDialog.Builder(getActivity())
+                .setTitle("Delete " + name + "?")
+                .setMessage("Removes this saved calibration. The volumes currently in use are not changed.")
+                .setPositiveButton("Delete", (d, w) -> {
+                    ProbeProfiles.delete(getActivity(), name);
+                    refreshProfiles();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void startCheck(int[] lengths, int runs) {
+        if (checker != null) return;
+        if (isDrawing) {
+            isDrawing = false;
+            ((Button) view.findViewById(R.id.buttonDraw)).setText("Start");
+            StopSpeakersAndMic();
+        }
+        checkResults.clear();
+        setChecking(true);
+        ((TextView) view.findViewById(R.id.checkVerdict)).setText("");
+        ((TextView) view.findViewById(R.id.checkReport)).setText("");
+        final String profile = ProbeProfiles.active(getActivity());
+        final ProbeProfiles.Profile reference = ProbeProfiles.get(getActivity(), profile);
+        checker = new ProbeChecker(getActivity(), lengths, runs, new ProbeChecker.Callback() {
+            @Override
+            public void onProgress(int done, int total, String what) {
+                if (view == null) return;
+                ProgressBar pb = view.findViewById(R.id.checkProgress);
+                pb.setMax(total);
+                pb.setProgress(done);
+                ((TextView) view.findViewById(R.id.checkStatus)).setText(what.isEmpty() ? "" : (done + 1) + "/" + total + "  " + what);
+            }
+
+            @Override
+            public void onResult(ProbeAnalysis.Result result) {
+                checkResults.add(result);
+            }
+
+            @Override
+            public void onFinished(boolean cancelled, String error) {
+                checker = null;
+                if (view == null) return;
+                setChecking(false);
+                if (error != null) {
+                    ((TextView) view.findViewById(R.id.checkStatus)).setText("Error: " + error);
+                    return;
+                }
+                if (checkResults.isEmpty()) {
+                    ((TextView) view.findViewById(R.id.checkStatus)).setText(cancelled ? "Cancelled" : "No results");
+                    return;
+                }
+                showReport(profile, reference, cancelled);
+            }
+        });
+        checker.start();
+    }
+
+    private void showReport(String profile, ProbeProfiles.Profile reference, boolean cancelled) {
+        lastReport = ProbeReport.build(checkResults, reference, profile);
+        TextView verdict = view.findViewById(R.id.checkVerdict);
+        verdict.setText(lastReport.verdict + (cancelled ? " (cancelled, partial)" : ""));
+        verdict.setTextColor(ProbeReport.PASS.equals(lastReport.verdict) ? Color.rgb(27, 127, 59)
+                : ProbeReport.WARN.equals(lastReport.verdict) ? Color.rgb(178, 106, 0) : Color.rgb(179, 38, 30));
+        String saved;
+        try {
+            File f = ProbeReport.saveCsv(getActivity(), checkResults, profile);
+            saved = "\nSaved: " + f.getName();
+        } catch (Exception e) {
+            saved = "\nCSV not saved: " + e.getMessage();
+        }
+        ((TextView) view.findViewById(R.id.checkReport)).setText(lastReport.text + saved);
+        ((TextView) view.findViewById(R.id.checkStatus)).setText("");
+    }
+
+    private void setChecking(boolean running) {
+        for (int id : new int[]{R.id.quickCheck, R.id.detailedCheck, R.id.profileLoad, R.id.profileSave,
+                R.id.profileDelete, R.id.modeAdjust}) {
+            view.findViewById(id).setEnabled(!running);
+        }
+        view.findViewById(R.id.checkProgress).setVisibility(running ? View.VISIBLE : View.GONE);
+        view.findViewById(R.id.checkCancel).setVisibility(running ? View.VISIBLE : View.GONE);
     }
 
     private void UpdateFreqIndex() {
