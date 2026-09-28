@@ -37,6 +37,9 @@ public class Constants {
     static double[] noise;
     static double[] signal;
     static double[] snrs;
+    // Spread (SD, dB) of the noise bins around 2f1-f2 per frequency: the
+    // error bar on the result chart (Signal.noiseSpreadDb)
+    static double[] snr_err;
     static double[] signal_f1;
     static double[] signal_f2;
     static double[] noise_f1;

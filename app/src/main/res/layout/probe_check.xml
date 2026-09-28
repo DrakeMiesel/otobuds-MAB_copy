@@ -110,10 +110,32 @@
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
-            <TextView
+            <RadioGroup
+                android:id="@+id/setupGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Put the probe in a coupler (no ear). Plays both tones at every frequency with the current volumes and looks for distortion that would fake a response."
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/setupTube"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:checked="true"
+                    android:text="Enclosed tube" />
+
+                <RadioButton
+                    android:id="@+id/setupOpenAir"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Open air" />
+            </RadioGroup>
+
+            <TextView
+                android:id="@+id/setupHelp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:textColor="#666666"
                 android:textSize="12sp" />
 

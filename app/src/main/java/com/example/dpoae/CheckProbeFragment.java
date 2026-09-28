@@ -339,6 +339,10 @@ public class CheckProbeFragment extends Fragment {
         runs.setAdapter(runAdapter);
         runs.setSelection(3);                      // 5 runs
 
+        RadioGroup setup = view.findViewById(R.id.setupGroup);
+        setup.setOnCheckedChangeListener((g, id) -> updateSetupHelp());
+        updateSetupHelp();
+
         view.findViewById(R.id.quickCheck).setOnClickListener(v -> startCheck(new int[]{6}, 1));
         view.findViewById(R.id.detailedCheck).setOnClickListener(v -> {
             List<Integer> lengths = new ArrayList<>();
@@ -362,6 +366,19 @@ public class CheckProbeFragment extends Fragment {
         refreshProfiles();
     }
 
+    private boolean openAir() {
+        return ((RadioButton) view.findViewById(R.id.setupOpenAir)).isChecked();
+    }
+
+    private void updateSetupHelp() {
+        ((TextView) view.findViewById(R.id.setupHelp)).setText(openAir()
+                ? "Probe in open air, away from surfaces. Tone levels are much lower than in a tube, so it "
+                  + "mainly shows distortion made in the electronics and speakers; compared with this "
+                  + "probe's open-air reference. Any 2f1-f2 or 2f2-f1 is the hardware (no ear)."
+                : "Probe sealed in a test tube/coupler (no ear). Closest to a measurement; compared with this "
+                  + "probe's tube reference. Any 2f1-f2 or 2f2-f1 is the hardware and would fake a response.");
+    }
+
     private void refreshProfiles() {
         Spinner sp = view.findViewById(R.id.profileSpinner);
         List<String> names = ProbeProfiles.names(getActivity());
@@ -377,7 +394,8 @@ public class CheckProbeFragment extends Fragment {
         if (ProbeProfiles.isModified(getActivity(), active, p)) info.append(" (modified, not saved)");
         if (p != null) {
             info.append(" · saved ").append(java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(p.savedAt)));
-            info.append(p.refF1 != null ? " · has reference levels" : " · no reference levels");
+            info.append(" · reference: tube ").append(p.refF1 != null ? "yes" : "no")
+                    .append(", open air ").append(p.refF1Open != null ? "yes" : "no");
         }
         ProbeProfiles.Profile cur = ProbeProfiles.current();
         info.append("\nf2 ");
@@ -416,7 +434,8 @@ public class CheckProbeFragment extends Fragment {
         new android.app.AlertDialog.Builder(getActivity())
                 .setTitle("Save probe calibration")
                 .setMessage(hasRef
-                        ? "Saves the current frequencies and volumes, with the last check's tone levels as this probe's reference."
+                        ? "Saves the current frequencies and volumes, with the last check's tone levels as this probe's "
+                          + (lastReport.openAir ? "open-air" : "enclosed-tube") + " reference."
                         : "Saves the current frequencies and volumes. Run a check first to also store reference tone levels.")
                 .setView(input)
                 .setPositiveButton("Save", (d, w) -> {
@@ -426,9 +445,20 @@ public class CheckProbeFragment extends Fragment {
                         return;
                     }
                     ProbeProfiles.Profile p = ProbeProfiles.current();
+                    ProbeProfiles.Profile old = ProbeProfiles.get(getActivity(), name);
+                    if (old != null) {   // keep the other setup's reference when overwriting
+                        p.refF1 = old.refF1; p.refF2 = old.refF2;
+                        p.refF1Open = old.refF1Open; p.refF2Open = old.refF2Open;
+                        p.refLengthSec = old.refLengthSec;
+                    }
                     if (hasRef) {
-                        p.refF1 = lastReport.refF1;
-                        p.refF2 = lastReport.refF2;
+                        if (lastReport.openAir) {
+                            p.refF1Open = lastReport.refF1;
+                            p.refF2Open = lastReport.refF2;
+                        } else {
+                            p.refF1 = lastReport.refF1;
+                            p.refF2 = lastReport.refF2;
+                        }
                         p.refLengthSec = lastReport.refLengthSec;
                     }
                     ProbeProfiles.save(getActivity(), name, p);
@@ -469,6 +499,7 @@ public class CheckProbeFragment extends Fragment {
         ((TextView) view.findViewById(R.id.checkReport)).setText("");
         final String profile = ProbeProfiles.active(getActivity());
         final ProbeProfiles.Profile reference = ProbeProfiles.get(getActivity(), profile);
+        final boolean openAir = openAir();
         checker = new ProbeChecker(getActivity(), lengths, runs, new ProbeChecker.Callback() {
             @Override
             public void onProgress(int done, int total, String what) {
@@ -497,21 +528,21 @@ public class CheckProbeFragment extends Fragment {
                     ((TextView) view.findViewById(R.id.checkStatus)).setText(cancelled ? "Cancelled" : "No results");
                     return;
                 }
-                showReport(profile, reference, cancelled);
+                showReport(profile, reference, cancelled, openAir);
             }
         });
         checker.start();
     }
 
-    private void showReport(String profile, ProbeProfiles.Profile reference, boolean cancelled) {
-        lastReport = ProbeReport.build(checkResults, reference, profile);
+    private void showReport(String profile, ProbeProfiles.Profile reference, boolean cancelled, boolean openAir) {
+        lastReport = ProbeReport.build(checkResults, reference, profile, openAir);
         TextView verdict = view.findViewById(R.id.checkVerdict);
         verdict.setText(lastReport.verdict + (cancelled ? " (cancelled, partial)" : ""));
         verdict.setTextColor(ProbeReport.PASS.equals(lastReport.verdict) ? Color.rgb(27, 127, 59)
                 : ProbeReport.WARN.equals(lastReport.verdict) ? Color.rgb(178, 106, 0) : Color.rgb(179, 38, 30));
         String saved;
         try {
-            File f = ProbeReport.saveCsv(getActivity(), checkResults, profile);
+            File f = ProbeReport.saveCsv(getActivity(), checkResults, profile, openAir);
             saved = "\nSaved: " + f.getName();
         } catch (Exception e) {
             saved = "\nCSV not saved: " + e.getMessage();
@@ -522,7 +553,7 @@ public class CheckProbeFragment extends Fragment {
 
     private void setChecking(boolean running) {
         for (int id : new int[]{R.id.quickCheck, R.id.detailedCheck, R.id.profileLoad, R.id.profileSave,
-                R.id.profileDelete, R.id.modeAdjust}) {
+                R.id.profileDelete, R.id.modeAdjust, R.id.setupTube, R.id.setupOpenAir}) {
             view.findViewById(id).setEnabled(!running);
         }
         view.findViewById(R.id.checkProgress).setVisibility(running ? View.VISIBLE : View.GONE);

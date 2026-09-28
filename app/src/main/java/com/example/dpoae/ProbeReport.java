@@ -37,12 +37,17 @@ final class ProbeReport {
     /** Mean f1/f2 levels at the longest length, to store as a calibration's reference. */
     double[] refF1 = new double[4], refF2 = new double[4];
     int refLengthSec;
+    boolean openAir;
 
     private ProbeReport() {
     }
 
-    static ProbeReport build(List<ProbeAnalysis.Result> results, ProbeProfiles.Profile reference, String profileName) {
+    static ProbeReport build(List<ProbeAnalysis.Result> results, ProbeProfiles.Profile reference, String profileName,
+                             boolean openAir) {
         ProbeReport rep = new ProbeReport();
+        rep.openAir = openAir;
+        double[] refF1 = reference == null ? null : reference.refF1(openAir);
+        double[] refF2 = reference == null ? null : reference.refF2(openAir);
         StringBuilder sb = new StringBuilder();
         List<String> issues = new ArrayList<>();
         TreeMap<Integer, List<ProbeAnalysis.Result>> byLength = new TreeMap<>();
@@ -57,6 +62,8 @@ final class ProbeReport {
         }
         rep.refLengthSec = byLength.lastKey();
         sb.append("Probe: ").append(profileName).append('\n');
+        sb.append("Setup: ").append(openAir ? "open air" : "enclosed tube")
+                .append(refF1 != null ? " (vs saved reference)" : " (no saved reference for this setup)").append('\n');
         sb.append("Levels in app dB; dBc re f1. 'det' = runs\nwith the product 6 dB above noise;\n'n.d.' = not detected (below noise).\n");
 
         for (int length : byLength.keySet()) {
@@ -108,8 +115,8 @@ final class ProbeReport {
                     status = worse(status, WARN); notes.add("harmonics");
                     issues.add(where + ": harmonic distortion above 1 % (speaker or amp overdriven)");
                 }
-                if (reference != null && reference.refF1 != null) {
-                    double d1 = f1[0] - reference.refF1[i], d2 = f2[0] - reference.refF2[i];
+                if (refF1 != null) {
+                    double d1 = f1[0] - refF1[i], d2 = f2[0] - refF2[i];
                     if (Math.abs(d1) > MAX_REF_DIFF_DB || Math.abs(d2) > MAX_REF_DIFF_DB) {
                         status = worse(status, WARN); notes.add("level vs ref");
                         issues.add(where + String.format(Locale.US, ": levels differ from the saved reference "
@@ -125,9 +132,9 @@ final class ProbeReport {
                 sb.append(String.format(Locale.US, "%d kHz  f1 %d  f2 %d Hz  %s\n",
                         Math.round(first.f2 / 1000f), first.f1, first.f2, status));
                 sb.append(String.format(Locale.US, " tones  f1 %s  f2 %s\n", ms(f1, n), ms(f2, n)));
-                if (reference != null && reference.refF1 != null) {
+                if (refF1 != null) {
                     sb.append(String.format(Locale.US, "        vs ref f1 %+.1f  f2 %+.1f dB\n",
-                            f1[0] - reference.refF1[i], f2[0] - reference.refF2[i]));
+                            f1[0] - refF1[i], f2[0] - refF2[i]));
                 }
                 sb.append(String.format(Locale.US, " 2f1-f2 %5d Hz SNR %s  %d/%d det\n", first.dp1.freq, ms(dp1, n), dp1det, n));
                 sb.append(String.format(Locale.US, " 2f2-f1 %5d Hz SNR %s  %d/%d det\n", first.dp2.freq, ms(dp2, n), dp2det, n));
@@ -156,17 +163,19 @@ final class ProbeReport {
     }
 
     /** Per-run results as CSV in the app's files folder; returns the file. */
-    static File saveCsv(Context c, List<ProbeAnalysis.Result> results, String profileName) throws IOException {
+    static File saveCsv(Context c, List<ProbeAnalysis.Result> results, String profileName, boolean openAir)
+            throws IOException {
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
         File f = new File(c.getExternalFilesDir(null),
                 "probecheck-" + profileName.replaceAll("[^A-Za-z0-9_-]", "_") + "-" + stamp + ".csv");
         try (FileWriter w = new FileWriter(f)) {
-            w.write("run,length_s,index,f1,f2,f1_level,f1_snr,f2_level,f2_snr,"
+            w.write("setup,run,length_s,index,f1,f2,f1_level,f1_snr,f2_level,f2_snr,"
                     + "dp1_freq,dp1_level,dp1_noise,dp1_snr,dp1_dbc,dp1_detected,"
                     + "dp2_freq,dp2_level,dp2_noise,dp2_snr,dp2_dbc,dp2_detected,"
                     + "h2f1_dbc,h2f1_detected,h2f2_dbc,h2f2_detected,peak_fs,segments_used,segments_total\n");
             for (ProbeAnalysis.Result r : results) {
                 if (r.f1Tone == null) continue;
+                w.write(openAir ? "open_air," : "tube,");
                 w.write(String.format(Locale.US,
                         "%d,%d,%d,%d,%d,%.2f,%.2f,%.2f,%.2f,%d,%.2f,%.2f,%.2f,%.2f,%b,%d,%.2f,%.2f,%.2f,%.2f,%b,%.2f,%b,%.2f,%b,%.4f,%d,%d\n",
                         r.run, r.lengthSec, r.index, r.f1, r.f2, r.f1Tone.level, r.f1Tone.snr, r.f2Tone.level, r.f2Tone.snr,

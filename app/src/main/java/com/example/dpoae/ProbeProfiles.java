@@ -25,8 +25,19 @@ final class ProbeProfiles {
     static final class Profile {
         int[] f2 = new int[4];
         float[] base = new float[4], f1v = new float[4], f2v = new float[4];
-        double[] refF1, refF2;       // reference tone levels (app units), may be null
+        // Reference tone levels (app units) from a probe check, per setup;
+        // null if not recorded. The enclosed-tube ones keep the original keys.
+        double[] refF1, refF2;
+        double[] refF1Open, refF2Open;
         int refLengthSec;
+
+        double[] refF1(boolean openAir) {
+            return openAir ? refF1Open : refF1;
+        }
+
+        double[] refF2(boolean openAir) {
+            return openAir ? refF2Open : refF2;
+        }
         long savedAt;
     }
 
@@ -98,15 +109,11 @@ final class ProbeProfiles {
                 p.f1v[i] = (float) o.getJSONArray("f1v").getDouble(i);
                 p.f2v[i] = (float) o.getJSONArray("f2v").getDouble(i);
             }
-            if (o.has("refF1")) {
-                p.refF1 = new double[4];
-                p.refF2 = new double[4];
-                for (int i = 0; i < 4; i++) {
-                    p.refF1[i] = o.getJSONArray("refF1").getDouble(i);
-                    p.refF2[i] = o.getJSONArray("refF2").getDouble(i);
-                }
-                p.refLengthSec = o.optInt("refLengthSec", 6);
-            }
+            p.refF1 = readArray(o, "refF1");
+            p.refF2 = readArray(o, "refF2");
+            p.refF1Open = readArray(o, "refF1Open");
+            p.refF2Open = readArray(o, "refF2Open");
+            p.refLengthSec = o.optInt("refLengthSec", 6);
             p.savedAt = o.optLong("savedAt");
             return p;
         } catch (JSONException e) {
@@ -125,14 +132,11 @@ final class ProbeProfiles {
                 f2v.put((double) p.f2v[i]);
             }
             o.put("f2", f2).put("base", base).put("f1v", f1v).put("f2v", f2v);
-            if (p.refF1 != null) {
-                JSONArray r1 = new JSONArray(), r2 = new JSONArray();
-                for (int i = 0; i < 4; i++) {
-                    r1.put(p.refF1[i]);
-                    r2.put(p.refF2[i]);
-                }
-                o.put("refF1", r1).put("refF2", r2).put("refLengthSec", p.refLengthSec);
-            }
+            writeArray(o, "refF1", p.refF1);
+            writeArray(o, "refF2", p.refF2);
+            writeArray(o, "refF1Open", p.refF1Open);
+            writeArray(o, "refF2Open", p.refF2Open);
+            o.put("refLengthSec", p.refLengthSec);
             o.put("savedAt", System.currentTimeMillis());
             JSONObject all = all(c);
             all.put(name, o);
@@ -140,6 +144,21 @@ final class ProbeProfiles {
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static double[] readArray(JSONObject o, String key) throws JSONException {
+        JSONArray a = o.optJSONArray(key);
+        if (a == null) return null;
+        double[] out = new double[4];
+        for (int i = 0; i < 4; i++) out[i] = a.getDouble(i);
+        return out;
+    }
+
+    private static void writeArray(JSONObject o, String key, double[] v) throws JSONException {
+        if (v == null) return;
+        JSONArray a = new JSONArray();
+        for (double d : v) a.put(d);
+        o.put(key, a);
     }
 
     static void delete(Context c, String name) {

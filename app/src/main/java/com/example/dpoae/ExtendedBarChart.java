@@ -16,6 +16,20 @@ import com.github.mikephil.charting.charts.BarChart;
 
 public class ExtendedBarChart extends BarChart {
     boolean done=false;
+    // +/- error per bar (dB), drawn as a vertical line with caps
+    private double[] errorBars;
+    private final android.graphics.Paint errorPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Paint labelPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+    void setErrorBars(double[] errors) {
+        this.errorBars = errors == null ? null : errors.clone();
+        errorPaint.setColor(android.graphics.Color.rgb(60, 60, 60));
+        errorPaint.setStrokeWidth(3f);
+        labelPaint.setColor(android.graphics.Color.BLACK);
+        labelPaint.setTextSize(com.github.mikephil.charting.utils.Utils.convertDpToPixel(15f));
+        labelPaint.setTextAlign(android.graphics.Paint.Align.CENTER);
+        invalidate();
+    }
     View vv;
     Activity context;
     public ExtendedBarChart(Context context) {
@@ -33,6 +47,7 @@ public class ExtendedBarChart extends BarChart {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        drawErrorBars(canvas);
 
         if (done) {
 //            Bitmap bb = Bitmap.createBitmap(vv.getWidth(), vv.getHeight(), Bitmap.Config.ARGB_8888);
@@ -52,6 +67,29 @@ public class ExtendedBarChart extends BarChart {
     //            vv.setDrawingCacheEnabled(true);
     //            vv.buildDrawingCache(true);
 
+        }
+    }
+
+    private void drawErrorBars(Canvas canvas) {
+        if (errorBars == null || getData() == null || getData().getDataSetCount() == 0) return;
+        com.github.mikephil.charting.interfaces.datasets.IBarDataSet set = getData().getDataSetByIndex(0);
+        float yMin = getAxisLeft().getAxisMinimum(), yMax = getAxisLeft().getAxisMaximum();
+        com.github.mikephil.charting.utils.Transformer t = getTransformer(com.github.mikephil.charting.components.YAxis.AxisDependency.LEFT);
+        for (int i = 0; i < set.getEntryCount() && i < errorBars.length; i++) {
+            com.github.mikephil.charting.data.BarEntry e = set.getEntryForIndex(i);
+            double err = Math.max(0, errorBars[i]);
+            float lo = (float) Math.max(yMin, e.getY() - err), hi = (float) Math.min(yMax, e.getY() + err);
+            float top = (float) Math.max(e.getY(), 0) > hi ? Math.max(e.getY(), 0) : hi;
+            float[] pts = {e.getX(), lo, e.getX(), hi, e.getX() - 0.1f, 0, e.getX() + 0.1f, 0, e.getX(), top};
+            t.pointValuesToPixel(pts);
+            if (err > 0) {
+                canvas.drawLine(pts[0], pts[1], pts[2], pts[3], errorPaint);
+                canvas.drawLine(pts[4], pts[1], pts[6], pts[1], errorPaint);   // caps
+                canvas.drawLine(pts[4], pts[3], pts[6], pts[3], errorPaint);
+            }
+            // value label (e.g. "4.2 ✓") just above the error bar
+            String label = set.getValueFormatter().getBarLabel(e);
+            canvas.drawText(label, pts[8], pts[9] - com.github.mikephil.charting.utils.Utils.convertDpToPixel(4f), labelPaint);
         }
     }
 }

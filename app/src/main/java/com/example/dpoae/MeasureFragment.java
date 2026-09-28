@@ -305,6 +305,7 @@ public class MeasureFragment extends Fragment {
         Constants.signal = new double[n];
         Constants.noise = new double[n];
         Constants.snrs = new double[n];
+        Constants.snr_err = new double[n];
         Constants.ambient = new double[n];
         Constants.signal_f1 = new double[n];
         Constants.signal_f2 = new double[n];
@@ -951,6 +952,7 @@ public class MeasureFragment extends Fragment {
             Constants.signal = new double[n];
             Constants.noise = new double[n];
             Constants.snrs = new double[n];
+        Constants.snr_err = new double[n];
             Constants.ambient = new double[n];
             Constants.complete = new boolean[n];
             Constants.done = new boolean[n];

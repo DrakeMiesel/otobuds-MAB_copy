@@ -277,7 +277,12 @@ public class Signal {
         noise=calc1[1];
 //        }
 
-        double snr=Math.ceil(signal-noise);
+        // Unrounded, as saved in the summary CSV (the chart and the pass
+        // decision used to round it up, so they could disagree with the CSV).
+        double snr=signal-noise;
+        if (Constants.snr_err != null && fidx < Constants.snr_err.length) {
+            Constants.snr_err[fidx] = noiseSpreadDb(spec, seglen, trackTone);
+        }
 //        Log.e("art",String.format("%.2f %.2f",signal,noise));
         Constants.signal[fidx] = signal;
         Constants.noise[fidx] = noise;
@@ -306,7 +311,7 @@ public class Signal {
 //            Constants.complete[fidx] = true;
 //        }
 //        Log.e("justin","SNR: "+Math.ceil(snr));
-        if (Math.ceil(snr) >= Constants.SNR_THRESHS[fidx]) {
+        if (snr >= Constants.SNR_THRESHS[fidx]) {
             Constants.complete[fidx] = true;
         }
 
@@ -337,6 +342,28 @@ public class Signal {
             }
         }
         return mmax;
+    }
+
+    /**
+     * Standard deviation (dB) of the noise bins calcSNR averages around
+     * trackTone: how much a single bin varies with noise alone, i.e. the
+     * uncertainty of the SNR at that frequency.
+     */
+    public static double noiseSpreadDb(double[] spec, int seglen, int trackTone) {
+        final int bin = trackTone / (Constants.samplingRate / seglen);
+        int tol = 2;
+        int fwindow = (int) Math.ceil(200 / (Constants.samplingRate / seglen));
+        double sum = 0, sumsq = 0;
+        int n = 0;
+        for (int b = bin - fwindow - tol; b <= bin + tol + fwindow; b++) {
+            if (b > bin - tol && b < bin + tol) continue;   // same bins as calcSNR
+            double db = 10 * Math.log10(spec[b]);
+            sum += db;
+            sumsq += db * db;
+            n++;
+        }
+        double mean = sum / n;
+        return Math.sqrt(Math.max(0, sumsq / n - mean * mean));
     }
 
     public static double[] calcSNR(double[] spec, int seglen, int trackTone) {
