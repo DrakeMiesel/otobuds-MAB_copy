@@ -77,6 +77,10 @@ public class CheckProbeFragment extends Fragment {
     private ProbeChecker checker;
     private final List<ProbeAnalysis.Result> checkResults = new ArrayList<>();
     private ProbeReport lastReport;
+    private VolumeOptimizer optimizer;
+    static final String OPTIMIZE_BACKUP = "Before auto-optimize";
+    private static final String[] OPTIMIZE_MAX = {"max +3 dB", "max +6 dB", "max +10 dB"};
+    private static final double[] OPTIMIZE_MAX_DB = {3, 6, 10};
     private static final Integer[] RUN_CHOICES = {1, 2, 3, 5, 10, 20};
     private static final String[] LENGTH_CHOICES = {"2 s", "4 s", "6 s", "10 s", "All lengths"};
     private static final int[][] LENGTH_VALUES = {{2}, {4}, {6}, {10}, {2, 4, 6, 10}};
@@ -84,6 +88,7 @@ public class CheckProbeFragment extends Fragment {
     @Override
     public void onStop() {
         if (checker != null) checker.cancel();
+        if (optimizer != null) optimizer.cancel();
         this.isRunning = false;
         this.isDrawing = false;
         this.StopSpeakersAndMic();
@@ -368,6 +373,105 @@ public class CheckProbeFragment extends Fragment {
         view.findViewById(R.id.profileSave).setOnClickListener(v -> saveProfileDialog());
         view.findViewById(R.id.profileDelete).setOnClickListener(v -> deleteSelectedProfile());
         refreshProfiles();
+
+        Spinner maxInc = view.findViewById(R.id.optimizeMax);
+        ArrayAdapter<String> maxAdapter = new ArrayAdapter<>(getActivity(), android.R.layout.simple_spinner_item, OPTIMIZE_MAX);
+        maxAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        maxInc.setAdapter(maxAdapter);
+        maxInc.setSelection(1);                    // +6 dB
+        view.findViewById(R.id.optimizeVolumes).setOnClickListener(v -> {
+            if (optimizer != null) {
+                optimizer.cancel();
+            } else {
+                confirmOptimize(OPTIMIZE_MAX_DB[maxInc.getSelectedItemPosition()]);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Auto-optimize volumes
+
+    private void confirmOptimize(double maxDb) {
+        new android.app.AlertDialog.Builder(getActivity())
+                .setTitle("Auto-optimize volumes")
+                .setMessage(String.format(java.util.Locale.US,
+                        "Put the probe in a coupler (no ear).%n%n"
+                        + "For each frequency, F1 and F2 are raised together in 1 dB steps (up to +%.0f dB) and "
+                        + "recorded after every step. It stops at the first sign of distortion (2f1-f2, 2f2-f1, "
+                        + "a new or growing harmonic, compression, or a mic peak over 0.5 FS) and keeps the "
+                        + "setting one step below the last clean one.%n%n"
+                        + "The current volumes are saved first as \"%s\". Takes about 2-4 minutes.", maxDb, OPTIMIZE_BACKUP))
+                .setPositiveButton("Start", (d, w) -> startOptimize(maxDb))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void startOptimize(double maxDb) {
+        if (checker != null || optimizer != null) return;
+        if (isDrawing) {
+            isDrawing = false;
+            ((Button) view.findViewById(R.id.buttonDraw)).setText("Start");
+            StopSpeakersAndMic();
+        }
+        ProbeProfiles.save(getActivity(), OPTIMIZE_BACKUP, ProbeProfiles.current(), false);
+        final Button button = view.findViewById(R.id.optimizeVolumes);
+        final TextView status = view.findViewById(R.id.optimizeStatus);
+        button.setText("Cancel optimization");
+        status.setVisibility(View.VISIBLE);
+        for (int id : new int[]{R.id.buttonDraw, R.id.modeCheck, R.id.optimizeMax}) view.findViewById(id).setEnabled(false);
+        optimizer = new VolumeOptimizer(getActivity(), maxDb, new VolumeOptimizer.Callback() {
+            @Override
+            public void onProgress(String what) {
+                if (view != null) status.setText(what);
+            }
+
+            @Override
+            public void onFinished(List<VolumeOptimizer.FreqResult> results, boolean cancelled, String error) {
+                optimizer = null;
+                if (view == null) return;
+                button.setText("Auto-optimize volumes");
+                for (int id : new int[]{R.id.buttonDraw, R.id.modeCheck, R.id.optimizeMax}) view.findViewById(id).setEnabled(true);
+                StringBuilder msg = new StringBuilder();
+                if (error != null) {
+                    status.setText("Error: " + error);
+                    return;
+                }
+                if (cancelled) {
+                    status.setText("Cancelled; volumes unchanged.");
+                    return;
+                }
+                int changed = 0;
+                for (VolumeOptimizer.FreqResult r : results) {
+                    if (r.changed) {
+                        ProbeProfiles.applyVolumes(getActivity(), r.index, r.baseAfter, r.v1After, r.v2After);
+                        changed++;
+                        msg.append(String.format(java.util.Locale.US,
+                                "%.1f kHz: +%.1f dB%n   F1 %.3f→%.3f  F2 %.3f→%.3f%s%n   %s%n%n",
+                                r.f2 / 1000f, r.gainDb, r.v1Before, r.v1After, r.v2Before, r.v2After,
+                                Math.abs(r.baseAfter - r.baseBefore) > 1e-4
+                                        ? String.format(java.util.Locale.US, "  Overall %.2f→%.2f", r.baseBefore, r.baseAfter) : "",
+                                r.stopReason));
+                    } else {
+                        msg.append(String.format(java.util.Locale.US, "%.1f kHz: unchanged%n   %s%n%n",
+                                r.f2 / 1000f, r.stopReason + (r.cleanSteps == 1 ? " (kept 1 step below it)" : "")));
+                    }
+                }
+                msg.append(changed > 0
+                        ? "Check the new levels with the sound level meter (targets F1 65, F2 55 dB SPL), "
+                          + "then run a probe check and Save as to keep them. Load \"" + OPTIMIZE_BACKUP + "\" to undo."
+                        : "No changes.");
+                status.setText(changed > 0 ? "Done: " + changed + " frequencies raised. Not saved yet." : "Done: no changes.");
+                freqIndex = -1;
+                UpdateFreqIndex();
+                refreshProfiles();
+                new android.app.AlertDialog.Builder(getActivity())
+                        .setTitle("Auto-optimize results")
+                        .setMessage(msg.toString().trim())
+                        .setPositiveButton("OK", null)
+                        .show();
+            }
+        });
+        optimizer.start();
     }
 
     private boolean openAir() {

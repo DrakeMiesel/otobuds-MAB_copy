@@ -122,6 +122,11 @@ final class ProbeProfiles {
     }
 
     static void save(Context c, String name, Profile p) {
+        save(c, name, p, true);
+    }
+
+    /** Save a calibration; makeActive=false keeps the one in use unchanged (for backups). */
+    static void save(Context c, String name, Profile p, boolean makeActive) {
         try {
             JSONObject o = new JSONObject();
             JSONArray f2 = new JSONArray(), base = new JSONArray(), f1v = new JSONArray(), f2v = new JSONArray();
@@ -140,7 +145,9 @@ final class ProbeProfiles {
             o.put("savedAt", System.currentTimeMillis());
             JSONObject all = all(c);
             all.put(name, o);
-            prefs(c).edit().putString(KEY, all.toString()).putString(ACTIVE, name).commit();
+            SharedPreferences.Editor e = prefs(c).edit().putString(KEY, all.toString());
+            if (makeActive) e.putString(ACTIVE, name);
+            e.commit();
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -179,6 +186,13 @@ final class ProbeProfiles {
             e.putFloat("volumeF2te_" + i, p.f2v[i]);
         }
         e.putString(ACTIVE, name).commit();
+        reloadVolumes(c);
+    }
+
+    /** Set one frequency's Overall/F1/F2 vol for measurements (saved in preferences). */
+    static void applyVolumes(Context c, int i, float base, float f1v, float f2v) {
+        prefs(c).edit().putFloat("volumeValue_" + i, base).putFloat("volumeF1te_" + i, f1v)
+                .putFloat("volumeF2te_" + i, f2v).commit();
         reloadVolumes(c);
     }
 

@@ -518,6 +518,38 @@
         android:textColor="#777777"
         android:textSize="12sp" />
 
+    <!-- Raise all frequencies to the loudest clean level (probe in a coupler). -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/optimizeVolumes"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Auto-optimize volumes"
+            android:textAllCaps="false" />
+
+        <Spinner
+            android:id="@+id/optimizeMax"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/optimizeStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#555555"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
     <Button
         android:id="@+id/buttonDraw"
         android:layout_width="match_parent"
