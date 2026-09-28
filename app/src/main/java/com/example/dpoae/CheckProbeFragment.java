@@ -478,8 +478,18 @@ public class CheckProbeFragment extends Fragment {
         return ((RadioButton) view.findViewById(R.id.setupOpenAir)).isChecked();
     }
 
+    private boolean setupChosen() {
+        return ((RadioGroup) view.findViewById(R.id.setupGroup)).getCheckedRadioButtonId() != -1;
+    }
+
     private void updateSetupHelp() {
-        ((TextView) view.findViewById(R.id.setupHelp)).setText(openAir()
+        TextView help = view.findViewById(R.id.setupHelp);
+        if (!setupChosen()) {
+            help.setText("Choose where the probe is before running a check.");
+            return;
+        }
+        help.setTextColor(getResources().getColor(R.color.textSecondary, null));
+        help.setText(openAir()
                 ? "Probe in open air, away from surfaces. Tone levels are much lower than in a tube, so it "
                   + "mainly shows distortion made in the electronics and speakers; compared with this "
                   + "probe's open-air reference. Any 2f1-f2 or 2f2-f1 is the hardware (no ear)."
@@ -596,6 +606,14 @@ public class CheckProbeFragment extends Fragment {
 
     private void startCheck(int[] lengths, int runs) {
         if (checker != null) return;
+        if (!setupChosen()) {
+            TextView help = view.findViewById(R.id.setupHelp);
+            help.setText("Select Enclosed tube or Open air first.");
+            help.setTextColor(getResources().getColor(R.color.fail, null));
+            Toast.makeText(getActivity(), "Select where the probe is: enclosed tube or open air",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (isDrawing) {
             isDrawing = false;
             ((Button) view.findViewById(R.id.buttonDraw)).setText("Start");

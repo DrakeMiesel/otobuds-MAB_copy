@@ -135,29 +135,37 @@
                         android:layout_height="wrap_content"
                         android:text="Check this probe" />
 
+                    <!-- Where the probe is: a required single choice (nothing preselected). -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Where is the probe? Select one:"
+                        android:textColor="@color/textPrimary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
                     <RadioGroup
                         android:id="@+id/setupGroup"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:orientation="horizontal">
+                        android:orientation="vertical">
 
                         <RadioButton
                             android:id="@+id/setupTube"
-                            style="@style/Segment"
-                            android:layout_width="0dp"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:checked="true"
-                            android:text="Enclosed tube" />
+                            android:minHeight="44dp"
+                            android:text="Enclosed tube (sealed in a coupler)"
+                            android:textSize="15sp" />
 
                         <RadioButton
                             android:id="@+id/setupOpenAir"
-                            style="@style/Segment"
-                            android:layout_width="0dp"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Open air" />
+                            android:minHeight="44dp"
+                            android:text="Open air (nothing around the tip)"
+                            android:textSize="15sp" />
                     </RadioGroup>
 
                     <TextView

@@ -173,40 +173,40 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="2dp"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/leftButton"
                 android:layout_width="0dp"
-                android:layout_height="84dp"
+                android:layout_height="64dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:text="Left"
                 android:textAllCaps="false"
-                android:textSize="20sp"
+                android:textSize="18sp"
                 app:cornerRadius="14dp" />
 
             <Button
                 android:id="@+id/rightButton"
                 android:layout_width="0dp"
-                android:layout_height="84dp"
+                android:layout_height="64dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:text="Right"
                 android:textAllCaps="false"
-                android:textSize="20sp"
+                android:textSize="18sp"
                 app:cornerRadius="14dp" />
 
             <Button
                 android:id="@+id/cancelButton"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="84dp"
+                android:layout_height="64dp"
                 android:layout_weight="1"
                 android:text="Stop"
                 android:textAllCaps="false"
-                android:textSize="20sp"
+                android:textSize="18sp"
                 app:cornerRadius="14dp" />
         </LinearLayout>
 
@@ -214,7 +214,6 @@
             android:id="@+id/fnameView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:accessibilityLiveRegion="polite"
             android:gravity="center"
             android:text=""
@@ -240,14 +239,13 @@
                     android:gravity="center"
                     android:text="Result"
                     android:textColor="@color/textSecondary"
-                    android:textSize="40sp"
+                    android:textSize="30sp"
                     android:textStyle="bold" />
 
                 <com.example.dpoae.ExtendedBarChart
                     android:id="@+id/barchart"
                     android:layout_width="match_parent"
-                    android:layout_height="230dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_height="170dp"
                     android:contentDescription="DPOAE results chart. Results not yet available." />
 
                 <com.github.mikephil.charting.charts.LineChart
