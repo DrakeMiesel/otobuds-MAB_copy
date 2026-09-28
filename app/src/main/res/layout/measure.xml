@@ -275,5 +275,96 @@
                     android:textColor="@color/warn" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <!-- Detail view (hidden by default): the spectrum each result comes from. -->
+        <Button
+            android:id="@+id/toggleMeasureDetails"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:text="Show details ▾" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/measureDetailsCard"
+            style="@style/AppCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/SectionTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Where the result comes from" />
+
+                <TextView
+                    style="@style/HelpText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="The averaged spectrum each frequency was scored on: the two stimulus tones (f1, f2), the ear's response at 2f1−f2, and the noise around it (shaded) that the SNR is measured against." />
+
+                <RadioGroup
+                    android:id="@+id/detailFreqGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/detailF0"
+                        style="@style/Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:checked="true"
+                        android:text="2 kHz" />
+
+                    <RadioButton
+                        android:id="@+id/detailF1"
+                        style="@style/Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="3 kHz" />
+
+                    <RadioButton
+                        android:id="@+id/detailF2"
+                        style="@style/Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="4 kHz" />
+
+                    <RadioButton
+                        android:id="@+id/detailF3"
+                        style="@style/Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="5 kHz" />
+                </RadioGroup>
+
+                <com.example.dpoae.DetailSpectrumView
+                    android:id="@+id/detailSpectrum"
+                    android:layout_width="match_parent"
+                    android:layout_height="260dp"
+                    android:layout_marginTop="8dp" />
+
+                <TextView
+                    android:id="@+id/detailText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 </ScrollView>

@@ -31,6 +31,7 @@ public class Grapher {
             public void run() {
                 graphHelper(barChart, av, data);
                 graphHelper2(av, lineChart, lineData1, lineData2);
+                if (Constants.MeasureFragment != null) Constants.MeasureFragment.refreshDetails();
 
                 if (ss) {
                     Constants.vv.setDrawingCacheEnabled(true);

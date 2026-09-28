@@ -109,6 +109,7 @@ public class MeasureFragment extends Fragment {
         monthText=view.findViewById(R.id.monthText);
         probeSoundLowView = view.findViewById(R.id.probeSoundLowView);
         result = view.findViewById(R.id.result);
+        initDetails(view);
         et1 = view.findViewById(R.id.patientID);
         et2 = view.findViewById(R.id.userID);
 
@@ -596,6 +597,58 @@ public class MeasureFragment extends Fragment {
             });
         }
         return out;
+    }
+
+    // ------------------------------------------------------------------
+    // Detail view: the spectrum each frequency's result comes from
+
+    private View detailRoot;
+    private static final int[] DETAIL_IDS = {R.id.detailF0, R.id.detailF1, R.id.detailF2, R.id.detailF3};
+
+    private void initDetails(View root) {
+        detailRoot = root;
+        Button toggle = root.findViewById(R.id.toggleMeasureDetails);
+        toggle.setOnClickListener(v -> {
+            View card = root.findViewById(R.id.measureDetailsCard);
+            boolean show = card.getVisibility() != View.VISIBLE;
+            card.setVisibility(show ? View.VISIBLE : View.GONE);
+            toggle.setText(show ? "Hide details ▴" : "Show details ▾");
+            if (show) refreshDetails();
+        });
+        ((android.widget.RadioGroup) root.findViewById(R.id.detailFreqGroup))
+                .setOnCheckedChangeListener((g, id) -> refreshDetails());
+    }
+
+    /** Redraw the detail view for the selected frequency (called after each result). */
+    void refreshDetails() {
+        if (detailRoot == null || detailRoot.findViewById(R.id.measureDetailsCard).getVisibility() != View.VISIBLE) return;
+        for (int i = 0; i < DETAIL_IDS.length && i < Constants.octaves.size(); i++) {
+            ((android.widget.RadioButton) detailRoot.findViewById(DETAIL_IDS[i]))
+                    .setText(String.format(java.util.Locale.US, "%.1f kHz", Constants.octaves.get(i) / 1000f));
+        }
+        int checked = ((android.widget.RadioGroup) detailRoot.findViewById(R.id.detailFreqGroup)).getCheckedRadioButtonId();
+        int i = 0;
+        for (int k = 0; k < DETAIL_IDS.length; k++) if (DETAIL_IDS[k] == checked) i = k;
+        DetailSpectrumView plot = detailRoot.findViewById(R.id.detailSpectrum);
+        TextView text = detailRoot.findViewById(R.id.detailText);
+        double[] spec = Constants.detailSpec[i];
+        if (spec == null || Constants.snrs == null) {
+            plot.setData(null, 0, 0, 0, 0, 0, 0);
+            text.setText("No measurement at this frequency yet.");
+            return;
+        }
+        double snr = Constants.snrs[i], noise = Constants.noise[i], signal = Constants.signal[i];
+        double thr = Constants.SNR_THRESHS[i];
+        double err = Constants.snr_err != null && i < Constants.snr_err.length ? Constants.snr_err[i] : 0;
+        plot.setData(spec, Constants.detailF1[i], Constants.detailF2[i], Constants.detailDp[i], Constants.detailDp2[i],
+                snr, noise);
+        text.setText(String.format(java.util.Locale.US,
+                "Stimulus: f1 %d Hz at %.1f dB, f2 %d Hz at %.1f dB%n"
+                + "Response 2f1−f2 (%d Hz): %.1f dB; noise around it %.1f dB%n"
+                + "SNR %.1f ± %.1f dB, needs ≥ %.0f dB → %s",
+                Constants.detailF1[i], Constants.signal_f1[i], Constants.detailF2[i], Constants.signal_f2[i],
+                Constants.detailDp[i], signal, noise, snr, err, thr,
+                snr >= thr ? "pass ✓" : "not passed ✗"));
     }
 
     public static boolean checkStatus(Activity a) {

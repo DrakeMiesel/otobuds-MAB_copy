@@ -40,6 +40,10 @@ public class Constants {
     // Spread (SD, dB) of the noise bins around 2f1-f2 per frequency: the
     // error bar on the result chart (Signal.noiseSpreadDb)
     static double[] snr_err;
+    // Last measurement's averaged spectrum per frequency (power per 1 Hz bin,
+    // 0-8 kHz) and its tones, for the Measure screen's detail view.
+    static double[][] detailSpec = new double[4][];
+    static int[] detailF1 = new int[4], detailF2 = new int[4], detailDp = new int[4], detailDp2 = new int[4];
     static double[] signal_f1;
     static double[] signal_f2;
     static double[] noise_f1;

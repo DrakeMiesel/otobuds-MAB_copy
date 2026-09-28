@@ -330,6 +330,15 @@ public class Signal {
 //        double signal1 = 10 * Math.log10(spec[freq]);
 //        double signal2 = 10 * Math.log10(spec[Constants.freqLookup.get(freq)]);
         Constants.done[fidx] = true;
+        // Keep what this measurement scored for the detail view (not the
+        // probe screen's live analysis, which passes no Activity).
+        if (av != null && fidx < Constants.detailSpec.length) {
+            Constants.detailSpec[fidx] = Arrays.copyOf(spec, Math.min(spec.length, 8000));
+            Constants.detailF1[fidx] = freq1;
+            Constants.detailF2[fidx] = freq2;
+            Constants.detailDp[fidx] = trackTone;
+            Constants.detailDp2[fidx] = trackTone2;
+        }
         return new double[]{calc1[0],calc1[1],ambient_noise};
 //        return new double[]{calc1[0],calc1[1],calc2[0],calc2[1]};
     }
