@@ -108,6 +108,8 @@ public class MeasureFragment extends Fragment {
         yearText=view.findViewById(R.id.yearText);
         monthText=view.findViewById(R.id.monthText);
         probeSoundLowView = view.findViewById(R.id.probeSoundLowView);
+        hideWhenEmpty(noiseView);
+        hideWhenEmpty(probeSoundLowView);
         result = view.findViewById(R.id.result);
         initDetails(view);
         et1 = view.findViewById(R.id.patientID);
@@ -605,6 +607,17 @@ public class MeasureFragment extends Fragment {
     private View detailRoot;
     private static final int[] DETAIL_IDS = {R.id.detailF0, R.id.detailF1, R.id.detailF2, R.id.detailF3};
 
+    /** Warning lines under the chart only take space when they have something to say. */
+    private static void hideWhenEmpty(TextView tv) {
+        tv.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable s) {
+                tv.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
+            }
+        });
+    }
+
     private void initDetails(View root) {
         detailRoot = root;
         Button toggle = root.findViewById(R.id.toggleMeasureDetails);
@@ -631,9 +644,12 @@ public class MeasureFragment extends Fragment {
         for (int k = 0; k < DETAIL_IDS.length; k++) if (DETAIL_IDS[k] == checked) i = k;
         DetailSpectrumView plot = detailRoot.findViewById(R.id.detailSpectrum);
         TextView text = detailRoot.findViewById(R.id.detailText);
+        android.widget.TableLayout table = detailRoot.findViewById(R.id.detailTable);
+        table.removeAllViews();
         double[] spec = Constants.detailSpec[i];
         if (spec == null || Constants.snrs == null) {
             plot.setData(null, 0, 0, 0, 0, 0, 0);
+            text.setTextColor(getResources().getColor(R.color.textSecondary, null));
             text.setText("No measurement at this frequency yet.");
             return;
         }
@@ -642,13 +658,39 @@ public class MeasureFragment extends Fragment {
         double err = Constants.snr_err != null && i < Constants.snr_err.length ? Constants.snr_err[i] : 0;
         plot.setData(spec, Constants.detailF1[i], Constants.detailF2[i], Constants.detailDp[i], Constants.detailDp2[i],
                 snr, noise);
-        text.setText(String.format(java.util.Locale.US,
-                "Stimulus: f1 %d Hz at %.1f dB, f2 %d Hz at %.1f dB%n"
-                + "Response 2f1−f2 (%d Hz): %.1f dB; noise around it %.1f dB%n"
-                + "SNR %.1f ± %.1f dB, needs ≥ %.0f dB → %s",
-                Constants.detailF1[i], Constants.signal_f1[i], Constants.detailF2[i], Constants.signal_f2[i],
-                Constants.detailDp[i], signal, noise, snr, err, thr,
-                snr >= thr ? "pass ✓" : "not passed ✗"));
+        java.util.Locale us = java.util.Locale.US;
+        detailRow(table, "", "Frequency", "Level", R.color.textSecondary, true);
+        detailRow(table, "Stimulus f1", Constants.detailF1[i] + " Hz",
+                String.format(us, "%.1f dB", Constants.signal_f1[i]), R.color.textPrimary, false);
+        detailRow(table, "Stimulus f2", Constants.detailF2[i] + " Hz",
+                String.format(us, "%.1f dB", Constants.signal_f2[i]), R.color.textPrimary, false);
+        detailRow(table, "Response 2f1−f2", Constants.detailDp[i] + " Hz",
+                String.format(us, "%.1f dB", signal), R.color.pass, false);
+        detailRow(table, "Noise floor", "around 2f1−f2",
+                String.format(us, "%.1f dB", noise), R.color.textSecondary, false);
+        detailRow(table, "SNR", String.format(us, "needs ≥ %.0f dB", thr),
+                String.format(us, "%.1f ± %.1f dB", snr, err), R.color.textPrimary, false);
+        boolean pass = snr >= thr;
+        text.setTextColor(getResources().getColor(pass ? R.color.pass : R.color.fail, null));
+        text.setText(pass ? "Pass ✓" : "Not passed ✗");
+    }
+
+    private void detailRow(android.widget.TableLayout table, String name, String freq, String level,
+                           int color, boolean header) {
+        android.widget.TableRow row = new android.widget.TableRow(getContext());
+        int pad = (int) (3 * getResources().getDisplayMetrics().density);
+        String[] cells = {name, freq, level};
+        for (int k = 0; k < cells.length; k++) {
+            TextView tv = new TextView(getContext());
+            tv.setText(cells[k]);
+            tv.setTextSize(13);
+            tv.setPadding(0, pad, 2 * pad, pad);
+            tv.setGravity(k == 0 ? android.view.Gravity.START : android.view.Gravity.END);
+            tv.setTextColor(getResources().getColor(k == 0 || header ? R.color.textSecondary : color, null));
+            if (header || k == 2) tv.setTypeface(null, android.graphics.Typeface.BOLD);
+            row.addView(tv);
+        }
+        table.addView(row);
     }
 
     public static boolean checkStatus(Activity a) {

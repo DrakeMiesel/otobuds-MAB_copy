@@ -127,8 +127,10 @@ public class DetailSpectrumView extends View {
         float x = x(f, lo, hi, left, right);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(color);
-        p.setStrokeWidth(1.2f * dpx);
+        p.setStrokeWidth(1.4f * dpx);
+        p.setPathEffect(new DashPathEffect(new float[]{5 * dpx, 4 * dpx}, 0));
         c.drawLine(x, plotTop, x, plotBottom, p);
+        p.setPathEffect(null);
         float yv = y(db(spec[f]), bottom, top, plotTop, plotBottom);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(2 * dpx);

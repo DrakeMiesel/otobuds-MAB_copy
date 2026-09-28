@@ -179,7 +179,7 @@
             <Button
                 android:id="@+id/leftButton"
                 android:layout_width="0dp"
-                android:layout_height="64dp"
+                android:layout_height="56dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:text="Left"
@@ -190,7 +190,7 @@
             <Button
                 android:id="@+id/rightButton"
                 android:layout_width="0dp"
-                android:layout_height="64dp"
+                android:layout_height="56dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:text="Right"
@@ -202,7 +202,7 @@
                 android:id="@+id/cancelButton"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="64dp"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:text="Stop"
                 android:textAllCaps="false"
@@ -224,7 +224,11 @@
         <com.google.android.material.card.MaterialCardView
             style="@style/AppCard"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            app:contentPaddingTop="4dp"
+            app:contentPaddingBottom="2dp"
+            app:contentPaddingLeft="6dp"
+            app:contentPaddingRight="6dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -239,7 +243,7 @@
                     android:gravity="center"
                     android:text="Result"
                     android:textColor="@color/textSecondary"
-                    android:textSize="30sp"
+                    android:textSize="26sp"
                     android:textStyle="bold" />
 
                 <com.example.dpoae.ExtendedBarChart
@@ -259,11 +263,11 @@
                     android:id="@+id/noiseView"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
                     android:accessibilityLiveRegion="polite"
                     android:gravity="center"
                     android:text=""
-                    android:textColor="@color/warn" />
+                    android:textColor="@color/warn"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/probeSoundLowView"
@@ -272,7 +276,8 @@
                     android:accessibilityLiveRegion="polite"
                     android:gravity="center"
                     android:text=""
-                    android:textColor="@color/warn" />
+                    android:textColor="@color/warn"
+                    android:visibility="gone" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -283,6 +288,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
+            android:layout_marginTop="-4dp"
+            android:minHeight="40dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:text="Show details ▾" />
 
         <com.google.android.material.card.MaterialCardView
@@ -356,14 +365,21 @@
                     android:layout_height="260dp"
                     android:layout_marginTop="8dp" />
 
+                <TableLayout
+                    android:id="@+id/detailTable"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:stretchColumns="1,2" />
+
                 <TextView
                     android:id="@+id/detailText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:lineSpacingExtra="2dp"
                     android:textColor="@color/textPrimary"
-                    android:textSize="13sp" />
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>

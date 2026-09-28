@@ -162,6 +162,20 @@ public class Grapher {
         barChart.getXAxis().setYOffset(-.5f);
         barChart.getXAxis().setAvoidFirstLastClipping(true);
         barChart.getXAxis().setTextSize(15);
+        // Label the axis by frequency (bars sit at f2/1000, e.g. 1.9 for the 2 kHz octave).
+        barChart.getXAxis().setGranularity(1f);
+        barChart.getXAxis().setLabelCount(7, false);
+        barChart.getXAxis().setValueFormatter(new com.github.mikephil.charting.formatter.ValueFormatter() {
+            @Override
+            public String getAxisLabel(float value, com.github.mikephil.charting.components.AxisBase axis) {
+                int k = Math.round(value);
+                return k >= 2 && k <= 5 ? k + " kHz" : "";
+            }
+        });
+        // No tap highlight: it darkened the selected bar so it looked like a different result.
+        barChart.setHighlightPerTapEnabled(false);
+        barChart.setHighlightPerDragEnabled(false);
+        barData.setHighlightEnabled(false);
         barChart.getAxisLeft().setTextSize(15);
 
         barChart.getLegend().setEnabled(false);   // Hide the legend.
