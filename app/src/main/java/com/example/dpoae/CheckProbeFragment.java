@@ -351,10 +351,10 @@ public class CheckProbeFragment extends Fragment {
         volumeValueTxt.setText(Constants.vol1Lookup.get(f2) + "");
 
         final EditText volumeF2te = view.findViewById(R.id.volumeF2v);
-        volumeF2te.setText(Constants.vol3Lookup.get(f2) + "");
+        volumeF2te.setText(String.format(java.util.Locale.US, "%.4f", Constants.vol3Lookup.get(f2)));
 
         final EditText volumeF1te = view.findViewById(R.id.volumeF1v);
-        volumeF1te.setText(Constants.vol3Lookup.get(f1) + "");
+        volumeF1te.setText(String.format(java.util.Locale.US, "%.4f", Constants.vol3Lookup.get(f1)));
     }
 
     private void RunNow()
@@ -389,7 +389,7 @@ public class CheckProbeFragment extends Fragment {
         sp.play(-1);
 
         // Start recording the microphone
-        listener = new Listener(bufferLength);
+        listener = new Listener(bufferLength, MicSource.preferred(activity));
         listener.start();
     }
 
@@ -498,7 +498,7 @@ public class CheckProbeFragment extends Fragment {
         float line = 18 * sp, y0 = 16 * sp;
         String mode = toneMode == TONE_F1 ? "F1 only" : toneMode == TONE_F2 ? "F2 only" : "F1 + F2";
         text.setColor(Color.WHITE);
-        canvas.drawText("Playing: " + mode, 12, y0, text);
+        canvas.drawText("Playing: " + mode + "    mic: " + MicSource.name(listener.source), 12, y0, text);
         text.setColor(green);
         canvas.drawText(String.format("2f1-f2  %d Hz   SNR %.1f dB", fOae, snr), 12, y0 + line, text);
         text.setColor(red);
@@ -700,23 +700,23 @@ public class CheckProbeFragment extends Fragment {
         short[] buffer;
         int tail;
 
-        public Listener(int bufLen) {
+        final int source;
+
+        public Listener(int bufLen, int source) {
+            this.source = source;
             minbuffersize = AudioRecord.getMinBufferSize(
                     Constants.samplingRate,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT);
 
             rec = new AudioRecord(
-                    MediaRecorder.AudioSource.DEFAULT,
+                    source,
                     Constants.samplingRate,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
                     minbuffersize);
 
-            if (AutomaticGainControl.isAvailable()) {
-                AutomaticGainControl agc = AutomaticGainControl.create(rec.getAudioSessionId());
-                agc.setEnabled(false);
-            }
+            MicSource.disableEffects(rec.getAudioSessionId(), false);
 
             this.tail = 0;
             this.buffer = new short[bufLen];

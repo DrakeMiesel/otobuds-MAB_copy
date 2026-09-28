@@ -62,22 +62,8 @@ public class OfflineRecorder extends Thread {
                 AudioFormat.ENCODING_PCM_16BIT,
                 minbuffersize);
 
-        if (Constants.AGC) {
-            if (AutomaticGainControl.isAvailable()) {
-                AutomaticGainControl agc = AutomaticGainControl.create(
-                        rec.getAudioSessionId()
-                );
-                agc.setEnabled(true);
-            }
-        }
-        else {
-            if (AutomaticGainControl.isAvailable()) {
-                AutomaticGainControl agc = AutomaticGainControl.create(
-                        rec.getAudioSessionId()
-                );
-                agc.setEnabled(false);
-            }
-        }
+        // AGC follows Constants.AGC; noise suppression and echo cancellation off.
+        MicSource.disableEffects(rec.getAudioSessionId(), Constants.AGC);
 
         temp = new short[minbuffersize];
         samples = new short[bufferLen];

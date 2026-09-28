@@ -1166,19 +1166,8 @@ public class MeasureFragment extends Fragment {
                     AudioManager.STREAM_SYSTEM,Constants.volDefault,false);
             gsp=sp;
 
-            int micType;
-            AudioManager audioManager = (AudioManager) getActivity().getSystemService(Context.AUDIO_SERVICE);
-            Log.e("AGC","2agc "+Constants.AGC+","+audioManager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
-            if (Constants.AGC) {
-                if (audioManager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) != null) {
-                    micType = (MediaRecorder.AudioSource.UNPROCESSED);
-                } else {
-                    micType = (MediaRecorder.AudioSource.VOICE_RECOGNITION);
-                }
-            }
-            else {
-                micType = MediaRecorder.AudioSource.DEFAULT;
-            }
+            // Least-processed source, independent of the AGC flag (see MicSource).
+            int micType = MicSource.preferred(getActivity());
 
 //            // TODO: make sure the recording and speaker overlap in time for sufficiently long
             OfflineRecorder orec;
@@ -1251,19 +1240,8 @@ public class MeasureFragment extends Fragment {
             }
             gsp=sp;
 
-            int micType;
-            AudioManager audioManager = (AudioManager) getActivity().getSystemService(Context.AUDIO_SERVICE);
-            Log.e("AGC","1agc "+Constants.AGC+","+audioManager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
-            if (Constants.AGC) {
-                if (audioManager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) != null) {
-                    micType = (MediaRecorder.AudioSource.UNPROCESSED);
-                } else {
-                    micType = (MediaRecorder.AudioSource.VOICE_RECOGNITION);
-                }
-            }
-            else {
-                micType = MediaRecorder.AudioSource.DEFAULT;
-            }
+            // Least-processed source, independent of the AGC flag (see MicSource).
+            int micType = MicSource.preferred(getActivity());
 
             // TODO: make sure the recording and speaker overlap in time for sufficiently long
             OfflineRecorder orec;
@@ -1355,19 +1333,8 @@ public class MeasureFragment extends Fragment {
 //            sp.prime(pulse, vol1);
 //            Log.e("vol","vol1 , "+f2+","+vol1);
 
-            int micType;
-            AudioManager audioManager = (AudioManager) getActivity().getSystemService(Context.AUDIO_SERVICE);
-            Log.e("AGC","3agc "+Constants.AGC+","+audioManager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
-            if (Constants.AGC) {
-                if (audioManager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) != null) {
-                    micType = (MediaRecorder.AudioSource.UNPROCESSED);
-                } else {
-                    micType = (MediaRecorder.AudioSource.VOICE_RECOGNITION);
-                }
-            }
-            else {
-                micType = MediaRecorder.AudioSource.DEFAULT;
-            }
+            // Least-processed source, independent of the AGC flag (see MicSource).
+            int micType = MicSource.preferred(getActivity());
 
             // TODO: make sure the recording and speaker overlap in time for sufficiently long
             OfflineRecorder orec;
