@@ -248,6 +248,8 @@ public class CheckProbeFragment extends Fragment {
                 isDrawing = !isDrawing;
                 if (isDrawing) {
                     buttonDraw.setText("Stop");
+                    android.widget.ScrollView panel = CheckProbeFragment.this.view.findViewById(R.id.adjustPanel);
+                    panel.post(() -> panel.smoothScrollTo(0, buttonDraw.getTop()));
 
                     // Refresh the running params
                     RunNow();

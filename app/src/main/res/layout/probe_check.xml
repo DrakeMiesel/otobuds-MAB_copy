@@ -362,13 +362,17 @@
     </ScrollView>
 
     <!-- ===================== Adjust volumes ===================== -->
-    <LinearLayout
+    <ScrollView
         android:id="@+id/adjustPanel"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="vertical"
         android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
         <com.google.android.material.card.MaterialCardView
             style="@style/AppCard"
@@ -649,13 +653,13 @@
             android:textSize="16sp"
             app:cornerRadius="12dp" />
 
-        <!-- Live graph; takes the remaining height below the controls. -->
+        <!-- Live graph; fixed height (the panel scrolls, Start brings it into view). -->
         <SurfaceView
             android:id="@+id/surfaceView"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
+            android:layout_height="420dp"
             android:layout_marginTop="6dp"
-            android:layout_marginBottom="4dp"
-            android:layout_weight="1" />
+            android:layout_marginBottom="4dp" />
     </LinearLayout>
+    </ScrollView>
 </LinearLayout>
