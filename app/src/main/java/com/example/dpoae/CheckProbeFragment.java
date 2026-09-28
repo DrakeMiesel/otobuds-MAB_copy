@@ -56,14 +56,15 @@ public class CheckProbeFragment extends Fragment {
     Paint paint;
     View view;
     int phaseIndex;
-    boolean isDrawing;
+    volatile boolean isDrawing;
     private RadioButton b1, b2, b3;
     int freqIndex;
     AudioStreamer sp;
     private Listener listener;
     private final int bufferLength = 32768; // also try: 16384 and 65536
     private boolean useCustomFFT = false;
-    private boolean isRunning = false;
+    private volatile boolean isRunning = false;
+    private Thread drawLoop;
     private final short[] accumulatedSamples =
         new short[Constants.samplingRate * Constants.CONSTANT_TONE_LENGTH_IN_SECONDS];
 
@@ -92,6 +93,7 @@ public class CheckProbeFragment extends Fragment {
         this.isRunning = false;
         this.isDrawing = false;
         this.StopSpeakersAndMic();
+        if (view != null) ((Button) view.findViewById(R.id.buttonDraw)).setText("Start");
         super.onStop();
     }
 
@@ -161,6 +163,7 @@ public class CheckProbeFragment extends Fragment {
                 else
                 {
                     Constants.setF2(getActivity(), freqIndex, vv);
+                    refreshProfiles();
 
                     if (isDrawing) RunNow();
                 }
@@ -191,6 +194,7 @@ public class CheckProbeFragment extends Fragment {
                     editor.commit();
 
                     Constants.vol1Lookup.put(f2, vv);
+                    refreshProfiles();
 
                     // Refresh the running params
                     if (isDrawing) RunNow();
@@ -291,32 +295,7 @@ public class CheckProbeFragment extends Fragment {
         surfaceView.bringToFront();
         surfaceView.setZOrderOnTop(true);
 
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                // do your stuff
-                while (true) {
-                    if(!isRunning) return;
-                    if (isDrawing) {
-                        FragmentActivity activity = getActivity();
-                        if (activity != null) {
-                            activity.runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    drawFft();
-                                }
-                            });
-                        }
-                    }
-
-                    if(!isRunning) return;
-                    try {
-                        Thread.sleep(200);
-                    } catch (InterruptedException e) {
-                    }
-                }
-            }
-        }).start();
+        startDrawLoop();
 
         return view;
     }
@@ -331,6 +310,8 @@ public class CheckProbeFragment extends Fragment {
             boolean adjust = id == R.id.modeAdjust;
             view.findViewById(R.id.adjustPanel).setVisibility(adjust ? View.VISIBLE : View.GONE);
             view.findViewById(R.id.checkPanel).setVisibility(adjust ? View.GONE : View.VISIBLE);
+            // Calibration details in full on Probe check; just "In use: ..." here to leave room for the graph.
+            ((TextView) view.findViewById(R.id.profileInfo)).setMaxLines(adjust ? 1 : 10);
             if (!adjust && isDrawing) {           // leave the live tone check running only in its own mode
                 isDrawing = false;
                 buttonDraw.setText("Start");
@@ -402,6 +383,9 @@ public class CheckProbeFragment extends Fragment {
                         + "recorded after every step. It stops at the first sign of distortion (2f1-f2, 2f2-f1, "
                         + "a new or growing harmonic, compression, or a mic peak over 0.5 FS) and keeps the "
                         + "setting one step below the last clean one.%n%n"
+                        + "If a frequency already distorts at its current volume (2f1-f2, 2f2-f1, a harmonic "
+                        + "above -40 dBc, or a mic peak over 0.5 FS), it is turned down instead: F1/F2 in 1 dB "
+                        + "steps, then Overall, until clean, and kept 1 dB below that.%n%n"
                         + "The current volumes are saved first as \"%s\". Takes about 2-4 minutes.", maxDb, OPTIMIZE_BACKUP))
                 .setPositiveButton("Start", (d, w) -> startOptimize(maxDb))
                 .setNegativeButton("Cancel", null)
@@ -448,7 +432,7 @@ public class CheckProbeFragment extends Fragment {
                         ProbeProfiles.applyVolumes(getActivity(), r.index, r.baseAfter, r.v1After, r.v2After);
                         changed++;
                         msg.append(String.format(java.util.Locale.US,
-                                "%.1f kHz: +%.1f dB%n   F1 %.3f→%.3f  F2 %.3f→%.3f%s%n   %s%n%n",
+                                "%.1f kHz: %+.1f dB%n   F1 %.3f→%.3f  F2 %.3f→%.3f%s%n   %s%n%n",
                                 r.f2 / 1000f, r.gainDb, r.v1Before, r.v1After, r.v2Before, r.v2After,
                                 Math.abs(r.baseAfter - r.baseBefore) > 1e-4
                                         ? String.format(java.util.Locale.US, "  Overall %.2f→%.2f", r.baseBefore, r.baseAfter) : "",
@@ -460,9 +444,9 @@ public class CheckProbeFragment extends Fragment {
                 }
                 msg.append(changed > 0
                         ? "Check the new levels with the sound level meter (targets F1 65, F2 55 dB SPL), "
-                          + "then run a probe check and Save as to keep them. Load \"" + OPTIMIZE_BACKUP + "\" to undo."
+                          + "then Save (at the top) to keep them. Load \"" + OPTIMIZE_BACKUP + "\" to undo."
                         : "No changes.");
-                status.setText(changed > 0 ? "Done: " + changed + " frequencies raised. Not saved yet." : "Done: no changes.");
+                status.setText(changed > 0 ? "Done: " + changed + " frequencies changed. Not saved yet." : "Done: no changes.");
                 freqIndex = -1;
                 UpdateFreqIndex();
                 refreshProfiles();
@@ -542,6 +526,7 @@ public class CheckProbeFragment extends Fragment {
         freqIndex = -1;
         UpdateFreqIndex();
         refreshProfiles();
+        if (isDrawing) RunNow();                    // play the loaded volumes
         Toast.makeText(getActivity(), "Loaded " + name, Toast.LENGTH_SHORT).show();
     }
 
@@ -888,6 +873,7 @@ public class CheckProbeFragment extends Fragment {
         editor.putFloat((isF1 ? "volumeF1te_" : "volumeF2te_") + freqIndex, value);
         editor.commit();
         Constants.vol3Lookup.put(freq, value);
+        refreshProfiles();
 
         EditText field = view.findViewById(isF1 ? R.id.volumeF1v : R.id.volumeF2v);
         field.setText(String.format(java.util.Locale.US, "%.4f", value));
@@ -1146,6 +1132,30 @@ public class CheckProbeFragment extends Fragment {
         Constants.CheckProbeFragment = this;
         this.isRunning=true;
         this.isDrawing=false;
+        // onStop ends the loop (screen off, app switch); start it again or the graph stays blank.
+        startDrawLoop();
+    }
+
+    /** Redraws the live graph every 200 ms while isDrawing; runs until onStop. */
+    private void startDrawLoop() {
+        if (drawLoop != null && drawLoop.isAlive()) return;
+        isRunning = true;
+        drawLoop = new Thread(() -> {
+            while (isRunning) {
+                if (isDrawing) {
+                    FragmentActivity activity = getActivity();
+                    if (activity != null) activity.runOnUiThread(() -> {
+                        if (isDrawing && view != null) drawFft();
+                    });
+                }
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        });
+        drawLoop.start();
     }
 
     @Override

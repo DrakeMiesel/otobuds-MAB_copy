@@ -24,8 +24,15 @@ import java.util.Locale;
  * Any failing check is measured again and only counts if it repeats (noise
  * alone flags a product ~6 % of the time). The result is one step below the
  * last clean step (a safety margin), never more than maxIncreaseDb above the
- * start. A frequency already showing distortion at its current volume is
- * left unchanged.
+ * start.
+ *
+ * If the current volume is already too loud (confirmed on a repeat: mic
+ * peak, 2f1-f2 or 2f2-f1 detected, or a harmonic above MAX_HARMONIC_DBC),
+ * it is lowered instead: F1 and F2 vol together in 1 dB steps (up to
+ * DIGITAL_DECREASE_STEPS), then Overall one step at a time (up to
+ * OVERALL_DECREASE_STEPS), until two recordings in a row are clean. The
+ * result keeps F1/F2 one more step below that (the same margin). If nothing
+ * tried is clean the volume is left unchanged.
  */
 final class VolumeOptimizer extends Thread {
     static final int STEP_SECONDS = 4;
@@ -33,6 +40,9 @@ final class VolumeOptimizer extends Thread {
     static final double HARMONIC_GROWTH_DB = 2.0;
     static final double COMPRESSION_DB = 0.6;
     static final double MAX_PEAK_FS = 0.5;
+    static final double MAX_HARMONIC_DBC = -40.0;   // 1 %, as in the probe check report
+    static final int DIGITAL_DECREASE_STEPS = 6;
+    static final int OVERALL_DECREASE_STEPS = 6;
 
     interface Callback {
         void onProgress(String what);
@@ -119,14 +129,11 @@ final class VolumeOptimizer extends Thread {
         progress(name + ": measuring current volumes");
         ProbeAnalysis.Result base = measure(f1, f2, fr.v1Before, fr.v2Before, fr.baseBefore, i);
         if (base == null) { fr.stopReason = "cancelled"; return fr; }
-        String baseProblem = problem(base, base, null, false);
+        String baseProblem = tooLoud(base);
         if (baseProblem != null) {
             ProbeAnalysis.Result again = measure(f1, f2, fr.v1Before, fr.v2Before, fr.baseBefore, i);
             if (again == null) { fr.stopReason = "cancelled"; return fr; }
-            if (problem(again, again, null, false) != null) {
-                fr.stopReason = "left unchanged: " + baseProblem + " already at the current volume";
-                return fr;
-            }
+            if (tooLoud(again) != null) return lower(fr, base, baseProblem, name);
             base = again;
         }
 
@@ -207,6 +214,67 @@ final class VolumeOptimizer extends Thread {
             fr.changed = true;
         }
         return fr;
+    }
+
+    /**
+     * The current volume is too loud: step F1 and F2 down together until two
+     * recordings in a row are clean, then keep one more step below that.
+     */
+    private FreqResult lower(FreqResult fr, ProbeAnalysis.Result base, String why, String name) {
+        double g = Math.pow(10, -STEP_DB / 20);
+        int k0 = (int) (streamMax * fr.baseBefore);
+        // Candidates, loudest first: F1/F2 vol down 1 dB at a time, then Overall
+        // (the hardware volume, where amplifier distortion usually comes from)
+        // down one step at a time with F1/F2 vol back at their starting values.
+        List<Setting> tries = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        float v1 = fr.v1Before, v2 = fr.v2Before;
+        for (int step = 1; step <= DIGITAL_DECREASE_STEPS; step++) {
+            v1 = (float) (v1 * g);
+            v2 = (float) (v2 * g);
+            tries.add(new Setting(k0, v1, v2));
+            labels.add(String.format(Locale.US, "F1/F2 -%d dB", step));
+        }
+        for (int k = k0 - 1; k >= Math.max(1, k0 - OVERALL_DECREASE_STEPS); k--) {
+            tries.add(new Setting(k, fr.v1Before, fr.v2Before));
+            labels.add(String.format(Locale.US, "Overall %.2f", baseFor(k)));
+        }
+        for (int t = 0; t < tries.size() && !cancelled; t++) {
+            Setting s = tries.get(t);
+            progress(String.format(Locale.US, "%s: %s; trying %s", name, why, labels.get(t)));
+            ProbeAnalysis.Result m = measureSetting(fr.f1, fr.f2, s, fr.index);
+            if (m == null) break;
+            if (tooLoud(m) != null) continue;
+            ProbeAnalysis.Result again = measureSetting(fr.f1, fr.f2, s, fr.index);
+            if (again == null) break;
+            if (tooLoud(again) != null) continue;
+            // Clean twice: keep F1/F2 one more step down as a margin.
+            fr.baseAfter = s.streamIndex == k0 ? fr.baseBefore : baseFor(s.streamIndex);
+            fr.v1After = (float) (s.v1 * g);
+            fr.v2After = (float) (s.v2 * g);
+            fr.gainDb = m.f1Tone.level - base.f1Tone.level - STEP_DB;
+            fr.cleanSteps = 0;
+            fr.changed = true;
+            fr.stopReason = String.format(Locale.US,
+                    "lowered: %s at the starting volume; clean at %s, kept 1 dB below that", why, labels.get(t));
+            return fr;
+        }
+        fr.stopReason = cancelled ? "cancelled" : "left unchanged: " + why
+                + " at every lower setting tried (check the probe and coupler)";
+        return fr;
+    }
+
+    /** Too loud on its own terms (no baseline to compare with), or null if acceptable. */
+    private String tooLoud(ProbeAnalysis.Result m) {
+        if (m.peakFs >= MAX_PEAK_FS) return String.format(Locale.US, "mic input peak %.2f FS", m.peakFs);
+        if (m.dp1.detected) return "2f1-f2 detected";
+        if (m.dp2.detected) return "2f2-f1 detected";
+        for (ProbeAnalysis.Tone h : new ProbeAnalysis.Tone[]{m.harm2f1, m.harm2f2}) {
+            if (h.detected && h.dbc > MAX_HARMONIC_DBC) {
+                return String.format(Locale.US, "%s harmonic %.0f dBc", h.name, h.dbc);
+            }
+        }
+        return null;
     }
 
     /** Distortion or clipping in m (compared with the baseline), or null if clean. */
