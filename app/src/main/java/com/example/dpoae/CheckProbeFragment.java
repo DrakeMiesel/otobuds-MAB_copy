@@ -668,7 +668,9 @@ public class CheckProbeFragment extends Fragment {
         lastReport = ProbeReport.build(checkResults, reference, profile, openAir);
         view.findViewById(R.id.resultCard).setVisibility(View.VISIBLE);
         TextView verdict = view.findViewById(R.id.checkVerdict);
-        verdict.setText(lastReport.verdict + (cancelled ? " (partial)" : ""));
+        String verdictText = ProbeReport.PASS.equals(lastReport.verdict) ? "PROBE PASS"
+                : ProbeReport.FAIL.equals(lastReport.verdict) ? "PROBE FAIL" : lastReport.verdict;
+        verdict.setText(verdictText + (cancelled ? " (partial)" : ""));
         verdict.setTextColor(statusColor(lastReport.verdict));
 
         // Per-length results: default to the longest; a picker if several ran.
